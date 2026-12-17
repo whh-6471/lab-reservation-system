@@ -1,5 +1,6 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.LoginUser;
 import com.campus.lab.common.PageUtils;
@@ -29,6 +30,8 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class TeacherAuditController {
 
+    private static final int PAGE_SIZE = 10;
+
     private final ReservationService reservationService;
     private final LabService labService;
 
@@ -43,10 +46,11 @@ public class TeacherAuditController {
         LocalDate dateFilter = parseDate(date);
         Page<Reservation> data;
         if ("audited".equals(tab)) {
-            data = reservationService.auditedPage(teacher, null, labId, keyword, dateFilter, Math.max(page, 0));
+            data = reservationService.auditedPage(teacher, null, labId, keyword, dateFilter,
+                    Math.max(page, 0), PAGE_SIZE);
         } else {
             data = reservationService.allPage(ReservationStatus.PENDING, labId, keyword, dateFilter,
-                    Math.max(page, 0));
+                    Math.max(page, 0), PAGE_SIZE);
         }
         model.addAttribute("tab", "audited".equals(tab) ? "audited" : "pending");
         model.addAttribute("reservations", data.getContent());
@@ -70,7 +74,7 @@ public class TeacherAuditController {
             reservationService.audit(id, teacher, auditForm);
             redirectAttributes.addFlashAttribute("msg",
                     "APPROVE".equals(auditForm.getAction()) ? "已通过该预约" : "已驳回该预约");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/teacher/audit";

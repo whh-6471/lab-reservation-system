@@ -1,5 +1,6 @@
 package com.campus.lab.service;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.EquipmentStatus;
 import com.campus.lab.entity.Equipment;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -34,6 +36,10 @@ public class EquipmentService {
     private final LabRepository labRepository;
 
     public Page<Equipment> page(String keyword, Long labId, String category, String status, int pageNo) {
+        return page(keyword, labId, category, status, pageNo, 10);
+    }
+
+    public Page<Equipment> page(String keyword, Long labId, String category, String status, int pageNo, int size) {
         Specification<Equipment> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (labId != null) {
@@ -56,7 +62,7 @@ public class EquipmentService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
         Page<Equipment> page = equipmentRepository.findAll(spec,
-                PageRequest.of(pageNo, 10, Sort.by(Sort.Direction.ASC, "id")));
+                PageRequest.of(pageNo, size, Sort.by(Sort.Direction.ASC, "id")));
         fillLabNames(page.getContent());
         return page;
     }
@@ -75,6 +81,11 @@ public class EquipmentService {
         return equipmentRepository.findById(id).orElseThrow(() -> new BusinessException("设备不存在"));
     }
 
+    /** 供接口层判断 404 使用，不抛异常 */
+    public Optional<Equipment> find(Long id) {
+        return equipmentRepository.findById(id);
+    }
+
     public EquipmentForm toForm(Equipment equipment) {
         EquipmentForm form = new EquipmentForm();
         form.setId(equipment.getId());
@@ -91,22 +102,22 @@ public class EquipmentService {
     }
 
     @Transactional
-    public void save(EquipmentForm form) {
+    public Equipment save(EquipmentForm form) {
         if (!EquipmentStatus.isValid(form.getStatus())) {
             throw new BusinessException("设备状态不合法");
         }
         Lab lab = labRepository.findById(form.getLabId())
-                .orElseThrow(() -> new BusinessException("所属实验室不存在"));
+                .orElseThrow(() -> new ApiException(40401, "所属实验室不存在"));
         Equipment equipment;
         if (form.getId() == null) {
             equipment = new Equipment();
             if (equipmentRepository.existsByCode(form.getCode().trim())) {
-                throw new BusinessException("设备编号已存在");
+                throw new ApiException(40901, "设备编号已存在");
             }
         } else {
             equipment = get(form.getId());
             if (equipmentRepository.existsByCodeAndIdNot(form.getCode().trim(), form.getId())) {
-                throw new BusinessException("设备编号已存在");
+                throw new ApiException(40901, "设备编号已存在");
             }
         }
         equipment.setLabId(lab.getId());
@@ -118,7 +129,8 @@ public class EquipmentService {
         equipment.setStatus(form.getStatus());
         equipment.setQuantity(form.getQuantity());
         equipment.setRemark(form.getRemark());
-        equipmentRepository.save(equipment);
+        equipment.setLabName(lab.getName());
+        return equipmentRepository.save(equipment);
     }
 
     @Transactional

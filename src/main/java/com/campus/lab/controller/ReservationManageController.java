@@ -1,5 +1,6 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.PageUtils;
 import com.campus.lab.entity.Reservation;
@@ -25,6 +26,8 @@ import java.time.LocalDate;
 @Controller
 @RequiredArgsConstructor
 public class ReservationManageController {
+
+    private static final int PAGE_SIZE = 10;
 
     private final ReservationService reservationService;
     private final LabService labService;
@@ -63,7 +66,7 @@ public class ReservationManageController {
         try {
             reservationService.forceCancel(id, reason);
             redirectAttributes.addFlashAttribute("msg", "预约已强制取消");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/admin/reservations";
@@ -76,7 +79,7 @@ public class ReservationManageController {
         try {
             int count = reservationService.batchCancel(form.getIds(), form.getReason());
             redirectAttributes.addFlashAttribute("msg", "已批量取消 " + count + " 条预约");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/admin/reservations";
@@ -84,7 +87,7 @@ public class ReservationManageController {
 
     private void renderList(Model model, String status, Long labId, String keyword, String date, int page) {
         Page<Reservation> data = reservationService.allPage(status, labId, keyword, parseDate(date),
-                Math.max(page, 0));
+                Math.max(page, 0), PAGE_SIZE);
         model.addAttribute("reservations", data.getContent());
         model.addAttribute("pageData", data);
         model.addAttribute("pageNumbers", PageUtils.numbers(data));

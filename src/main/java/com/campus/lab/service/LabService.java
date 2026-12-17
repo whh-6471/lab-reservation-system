@@ -1,5 +1,6 @@
 package com.campus.lab.service;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.LabStatus;
 import com.campus.lab.common.ReservationStatus;
@@ -23,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 实验室管理与时段查询业务
@@ -36,6 +38,10 @@ public class LabService {
     private final EquipmentRepository equipmentRepository;
 
     public Page<Lab> page(String keyword, String status, int pageNo) {
+        return page(keyword, status, pageNo, 10);
+    }
+
+    public Page<Lab> page(String keyword, String status, int pageNo, int size) {
         Specification<Lab> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (status != null && !status.isBlank()) {
@@ -51,7 +57,7 @@ public class LabService {
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-        return labRepository.findAll(spec, PageRequest.of(pageNo, 10, Sort.by(Sort.Direction.ASC, "id")));
+        return labRepository.findAll(spec, PageRequest.of(pageNo, size, Sort.by(Sort.Direction.ASC, "id")));
     }
 
     public List<Lab> listAll() {
@@ -64,6 +70,11 @@ public class LabService {
 
     public Lab get(Long id) {
         return labRepository.findById(id).orElseThrow(() -> new BusinessException("实验室不存在"));
+    }
+
+    /** 供接口层判断 404 使用，不抛异常 */
+    public Optional<Lab> find(Long id) {
+        return labRepository.findById(id);
     }
 
     public LabForm toForm(Lab lab) {
@@ -81,7 +92,7 @@ public class LabService {
     }
 
     @Transactional
-    public void save(LabForm form) {
+    public Lab save(LabForm form) {
         if (!LabStatus.isValid(form.getStatus())) {
             throw new BusinessException("实验室状态不合法");
         }
@@ -99,10 +110,10 @@ public class LabService {
         }
         if (form.getId() == null) {
             if (labRepository.existsByCode(form.getCode().trim())) {
-                throw new BusinessException("实验室编号已存在");
+                throw new ApiException(40901, "实验室编号已存在");
             }
         } else if (labRepository.existsByCodeAndIdNot(form.getCode().trim(), form.getId())) {
-            throw new BusinessException("实验室编号已存在");
+            throw new ApiException(40901, "实验室编号已存在");
         }
         lab.setCode(form.getCode().trim());
         lab.setName(form.getName().trim());
@@ -112,17 +123,17 @@ public class LabService {
         lab.setOpenEnd(form.getOpenEnd());
         lab.setDescription(form.getDescription());
         lab.setStatus(form.getStatus());
-        labRepository.save(lab);
+        return labRepository.save(lab);
     }
 
     @Transactional
     public void delete(Long id) {
         Lab lab = get(id);
         if (reservationRepository.existsByLabId(id)) {
-            throw new BusinessException("该实验室已有预约记录，无法删除，建议改为停用");
+            throw new ApiException(40901, "该实验室已有预约记录，无法删除，建议改为停用");
         }
         if (equipmentRepository.existsByLabId(id)) {
-            throw new BusinessException("该实验室下还有设备台账，请先处理设备后再删除");
+            throw new ApiException(40901, "该实验室下还有设备台账，请先处理设备后再删除");
         }
         labRepository.delete(lab);
     }

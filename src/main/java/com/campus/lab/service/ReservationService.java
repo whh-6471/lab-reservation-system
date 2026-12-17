@@ -1,5 +1,6 @@
 package com.campus.lab.service;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.LoginUser;
 import com.campus.lab.common.ReservationStatus;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -52,7 +54,8 @@ public class ReservationService {
      */
     @Transactional
     public Long create(ReservationForm form, LoginUser loginUser) {
-        Lab lab = labRepository.findById(form.getLabId())
+        // 先锁实验室行，保证同一实验室的并发提交串行执行，冲突检测才可靠
+        Lab lab = labRepository.findByIdForUpdate(form.getLabId())
                 .orElseThrow(() -> new BusinessException("实验室不存在"));
         if (!lab.isAvailable()) {
             throw new BusinessException("该实验室当前" + lab.getStatusText() + "，暂不可预约");
@@ -85,7 +88,7 @@ public class ReservationService {
             throw new BusinessException("参与人数超过实验室容量（" + lab.getCapacity() + " 人）");
         }
         if (reservationRepository.countConflict(lab.getId(), date, start, end) > 0) {
-            throw new BusinessException("该时段已被预约，请选择其他时段");
+            throw new ApiException(40901, "该时段已被预约，请选择其他时段");
         }
         User applicant = userRepository.findById(loginUser.getId())
                 .orElseThrow(() -> new BusinessException("登录信息已失效，请重新登录"));
@@ -108,27 +111,28 @@ public class ReservationService {
     }
 
     public Page<Reservation> myPage(LoginUser user, String status, Long labId, String keyword,
-                                    LocalDate date, int pageNo) {
+                                    LocalDate date, int pageNo, int size) {
         Page<Reservation> page = reservationRepository.findAll(
                 buildSpec(user.getId(), null, status, labId, keyword, date),
-                PageRequest.of(pageNo, 10, Sort.by(Sort.Order.desc("createTime"), Sort.Order.desc("id"))));
+                PageRequest.of(pageNo, size, Sort.by(Sort.Order.desc("createTime"), Sort.Order.desc("id"))));
         fillLabNames(page.getContent());
         return page;
     }
 
-    public Page<Reservation> allPage(String status, Long labId, String keyword, LocalDate date, int pageNo) {
+    public Page<Reservation> allPage(String status, Long labId, String keyword, LocalDate date,
+                                     int pageNo, int size) {
         Page<Reservation> page = reservationRepository.findAll(
                 buildSpec(null, null, status, labId, keyword, date),
-                PageRequest.of(pageNo, 10, Sort.by(Sort.Order.desc("createTime"), Sort.Order.desc("id"))));
+                PageRequest.of(pageNo, size, Sort.by(Sort.Order.desc("createTime"), Sort.Order.desc("id"))));
         fillLabNames(page.getContent());
         return page;
     }
 
     public Page<Reservation> auditedPage(LoginUser teacher, String status, Long labId, String keyword,
-                                         LocalDate date, int pageNo) {
+                                         LocalDate date, int pageNo, int size) {
         Page<Reservation> page = reservationRepository.findAll(
                 buildSpec(null, teacher.getId(), status, labId, keyword, date),
-                PageRequest.of(pageNo, 10, Sort.by(Sort.Order.desc("auditTime"), Sort.Order.desc("id"))));
+                PageRequest.of(pageNo, size, Sort.by(Sort.Order.desc("auditTime"), Sort.Order.desc("id"))));
         fillLabNames(page.getContent());
         return page;
     }
@@ -169,6 +173,10 @@ public class ReservationService {
                 .orElseThrow(() -> new BusinessException("预约记录不存在"));
     }
 
+    public Optional<Reservation> find(Long id) {
+        return reservationRepository.findById(id);
+    }
+
     /**
      * 教师审核：通过或驳回，已审核的预约不可重复审核
      */
@@ -183,20 +191,23 @@ public class ReservationService {
         }
         Reservation reservation = get(id);
         if (!ReservationStatus.PENDING.equals(reservation.getStatus())) {
-            throw new BusinessException("该预约已审核，不能重复审核");
+            throw new ApiException(40901, "该预约已审核，不能重复审核");
         }
+        // 审核人姓名以库中数据为准，接口调用方可能只带 id
+        User auditorUser = userRepository.findById(auditor.getId())
+                .orElseThrow(() -> new BusinessException("登录信息已失效，请重新登录"));
         String nextStatus = "APPROVE".equals(action)
                 ? ReservationStatus.APPROVED : ReservationStatus.REJECTED;
-        int updated = reservationRepository.auditReservation(id, nextStatus, auditor.getId(),
-                auditor.getRealName(), LocalDateTime.now(),
+        int updated = reservationRepository.auditReservation(id, nextStatus, auditorUser.getId(),
+                auditorUser.getRealName(), LocalDateTime.now(),
                 "REJECT".equals(action) ? form.getReason().trim() : null);
         if (updated == 0) {
-            throw new BusinessException("该预约已被其他教师审核，请刷新页面");
+            throw new ApiException(40901, "该预约已被其他教师审核，请刷新页面");
         }
         AuditRecord record = new AuditRecord();
         record.setReservationId(id);
-        record.setAuditorId(auditor.getId());
-        record.setAuditorName(auditor.getRealName());
+        record.setAuditorId(auditorUser.getId());
+        record.setAuditorName(auditorUser.getRealName());
         record.setAction(action);
         record.setReason("REJECT".equals(action) ? form.getReason().trim() : null);
         auditRecordRepository.save(record);
@@ -213,11 +224,11 @@ public class ReservationService {
         }
         if (!ReservationStatus.PENDING.equals(reservation.getStatus())
                 && !ReservationStatus.APPROVED.equals(reservation.getStatus())) {
-            throw new BusinessException("当前状态的预约不可取消");
+            throw new ApiException(40901, "当前状态的预约不可取消");
         }
         if (!LocalDateTime.of(reservation.getReservationDate(), reservation.getStartTime())
                 .isAfter(LocalDateTime.now())) {
-            throw new BusinessException("预约已经开始，无法取消");
+            throw new ApiException(40901, "预约已经开始，无法取消");
         }
         reservation.setStatus(ReservationStatus.CANCELLED);
         reservation.setCancelReason(reason == null || reason.isBlank() ? "申请人主动取消" : reason.trim());
@@ -232,7 +243,7 @@ public class ReservationService {
         Reservation reservation = get(id);
         if (!ReservationStatus.PENDING.equals(reservation.getStatus())
                 && !ReservationStatus.APPROVED.equals(reservation.getStatus())) {
-            throw new BusinessException("只能取消待审核或已通过的预约");
+            throw new ApiException(40901, "只能取消待审核或已通过的预约");
         }
         reservation.setStatus(ReservationStatus.CANCELLED);
         reservation.setCancelReason(reason == null || reason.isBlank() ? "管理员强制取消" : reason.trim());
@@ -259,7 +270,7 @@ public class ReservationService {
             }
         }
         if (count == 0) {
-            throw new BusinessException("所选预约均不是待审核或已通过状态");
+            throw new ApiException(40901, "所选预约均不是待审核或已通过状态");
         }
         return count;
     }

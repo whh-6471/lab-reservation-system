@@ -1,5 +1,6 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.PageUtils;
 import com.campus.lab.entity.Equipment;
@@ -74,7 +75,7 @@ public class EquipmentController {
             equipmentService.save(form);
             redirectAttributes.addFlashAttribute("msg",
                     form.getId() == null ? "设备已录入台账" : "设备信息已更新");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             model.addAttribute("error", e.getMessage());
             prepareAdmin(model);
             return "equipment/list";

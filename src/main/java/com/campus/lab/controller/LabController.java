@@ -1,5 +1,6 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.PageUtils;
 import com.campus.lab.entity.Lab;
@@ -78,7 +79,7 @@ public class LabController {
             labService.save(form);
             redirectAttributes.addFlashAttribute("msg",
                     form.getId() == null ? "实验室新增成功" : "实验室信息已更新");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             model.addAttribute("error", e.getMessage());
             prepareList(model, null, null, 0);
             return "admin/labs";
@@ -92,7 +93,7 @@ public class LabController {
         try {
             labService.delete(id);
             redirectAttributes.addFlashAttribute("msg", "实验室已删除");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/admin/labs";

@@ -1,5 +1,6 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.LoginUser;
 import com.campus.lab.common.PageUtils;
@@ -33,6 +34,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ReservationController {
 
+    private static final int PAGE_SIZE = 10;
+
     private final ReservationService reservationService;
     private final LabService labService;
     private final SystemConfigService systemConfigService;
@@ -65,7 +68,7 @@ public class ReservationController {
             reservationService.create(form, loginUser);
             redirectAttributes.addFlashAttribute("msg", "预约提交成功，请等待教师审核");
             return "redirect:/reservations/my";
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             model.addAttribute("error", e.getMessage());
             prepareFormModel(model, form.getLabId(), form.getReservationDate());
             return "student/reservation-form";
@@ -83,7 +86,7 @@ public class ReservationController {
         LoginUser loginUser = (LoginUser) session.getAttribute("loginUser");
         LocalDate dateFilter = parseDate(date);
         Page<Reservation> data = reservationService.myPage(loginUser, status, labId, keyword, dateFilter,
-                Math.max(page, 0));
+                Math.max(page, 0), PAGE_SIZE);
         model.addAttribute("reservations", data.getContent());
         model.addAttribute("pageData", data);
         model.addAttribute("pageNumbers", PageUtils.numbers(data));
@@ -122,7 +125,7 @@ public class ReservationController {
         try {
             reservationService.cancel(id, loginUser, reason);
             redirectAttributes.addFlashAttribute("msg", "预约已取消");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/reservations/my";

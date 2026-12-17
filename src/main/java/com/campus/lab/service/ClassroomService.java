@@ -1,5 +1,6 @@
 package com.campus.lab.service;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.ClassroomStatus;
 import com.campus.lab.entity.Classroom;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 空教室查询与教室维护
@@ -71,6 +73,11 @@ public class ClassroomService {
                 .orElseThrow(() -> new BusinessException("教室不存在"));
     }
 
+    /** 供接口层判断 404 使用，不抛异常 */
+    public Optional<Classroom> find(Long id) {
+        return classroomRepository.findById(id);
+    }
+
     public ClassroomForm toForm(Classroom classroom) {
         ClassroomForm form = new ClassroomForm();
         form.setId(classroom.getId());
@@ -84,7 +91,7 @@ public class ClassroomService {
     }
 
     @Transactional
-    public void save(ClassroomForm form) {
+    public Classroom save(ClassroomForm form) {
         String roomCode = form.getRoomCode();
         if (roomCode.isEmpty()) {
             throw new BusinessException("请填写楼层与房间序号");
@@ -92,7 +99,7 @@ public class ClassroomService {
         String status = ClassroomStatus.isValid(form.getStatus()) ? form.getStatus() : ClassroomStatus.FREE;
         classroomRepository.findByRoomCode(roomCode).ifPresent(exist -> {
             if (!exist.getId().equals(form.getId())) {
-                throw new BusinessException("教室 " + roomCode + " 已存在");
+                throw new ApiException(40901, "教室 " + roomCode + " 已存在");
             }
         });
         Classroom classroom = form.getId() == null ? new Classroom() : get(form.getId());
@@ -105,7 +112,7 @@ public class ClassroomService {
         classroom.setMediaType(form.getMediaType());
         classroom.setStatus(status);
         classroom.setRemark(form.getRemark());
-        classroomRepository.save(classroom);
+        return classroomRepository.save(classroom);
     }
 
     @Transactional

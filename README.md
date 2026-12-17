@@ -101,18 +101,23 @@ spring:
 
 IDEA 方式：导入根目录 `pom.xml` 为 Maven 工程，确认 Project SDK 为 JDK 21，运行 `LabReservationApplication`。
 
-命令行方式：
+命令行方式（项目已自带 Maven Wrapper，无需本机安装 Maven）：
 
 ```bash
-mvn spring-boot:run
+# Windows
+.\mvnw.cmd spring-boot:run
+# macOS / Linux
+./mvnw spring-boot:run
 ```
 
-或打包后运行：
+打包后运行：
 
 ```bash
-mvn clean package -DskipTests
+.\mvnw.cmd clean package -DskipTests
 java -jar target/lab-reservation-system.jar
 ```
+
+> Wrapper 会自动下载 Maven 3.10.0，但不负责安装 JDK。若命令行里 `java -version` 显示的不是 21，需先把 `JAVA_HOME` 指向 JDK 21 再执行上述命令。
 
 启动成功后访问：<http://localhost:8080>，未登录会自动跳转登录页。
 

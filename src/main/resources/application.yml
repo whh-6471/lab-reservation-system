@@ -44,3 +44,9 @@ logging:
   level:
     root: info
     com.campus.lab: info
+
+# 接口 Token 配置：secret 至少 32 字节，生产环境必须替换
+security:
+  jwt:
+    secret: lab-reservation-dev-only-secret-key-please-replace
+    expire-minutes: 120

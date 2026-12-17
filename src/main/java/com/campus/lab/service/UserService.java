@@ -6,7 +6,7 @@ import com.campus.lab.entity.User;
 import com.campus.lab.form.UserForm;
 import com.campus.lab.repository.ReservationRepository;
 import com.campus.lab.repository.UserRepository;
-import com.campus.lab.util.PasswordUtil;
+import com.campus.lab.util.PasswordService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -28,6 +28,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
+    private final PasswordService passwordService;
 
     public Page<User> page(String role, String keyword, Integer status, int pageNo) {
         Specification<User> spec = (root, query, cb) -> {
@@ -82,7 +83,7 @@ public class UserService {
         }
         User user = new User();
         user.setUsername(username);
-        user.setPassword(PasswordUtil.md5(form.getPassword()));
+        user.setPassword(passwordService.encode(form.getPassword()));
         user.setRealName(form.getRealName().trim());
         user.setRole(form.getRole());
         user.setStudentNo(form.getStudentNo());
@@ -111,7 +112,7 @@ public class UserService {
         user.setPhone(form.getPhone());
         user.setEmail(form.getEmail());
         if (form.getPassword() != null && !form.getPassword().isBlank()) {
-            user.setPassword(PasswordUtil.md5(form.getPassword()));
+            user.setPassword(passwordService.encode(form.getPassword()));
         }
         userRepository.save(user);
     }

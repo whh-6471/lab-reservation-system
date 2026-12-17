@@ -1,5 +1,6 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.ClassroomStatus;
 import com.campus.lab.entity.Classroom;
@@ -73,7 +74,7 @@ public class ClassroomController {
             classroomService.save(form);
             redirectAttributes.addFlashAttribute("msg",
                     form.getId() == null ? "教室已添加" : "教室信息已更新");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ApiException e) {
             model.addAttribute("error", e.getMessage());
             prepareAdmin(model);
             return "classroom/list";
