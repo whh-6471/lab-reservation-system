@@ -1,0 +1,65 @@
+# ============================================================
+# 本地 / 测试环境编排：
+# - mysql:8.0，启用健康检查、utf8mb4、数据卷持久化
+# - market 应用，等待 MySQL 健康后启动，Flyway 自动执行迁移
+# 使用前请复制 .env.example 为 .env 并填写 DB_PASSWORD、JWT_SECRET 等参数。
+# ============================================================
+services:
+  # ---------- MySQL 数据库 ----------
+  mysql:
+    image: mysql:8.0
+    container_name: market-mysql
+    restart: unless-stopped
+    environment:
+      # 应用当前使用 root 作为数据库账号；密码从环境变量注入
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD（同时作为 MySQL root 密码）}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: ${DB_NAME:-lab_reservation}
+      TZ: Asia/Shanghai
+    command:
+      # 新建数据库和表默认使用 utf8mb4，避免中文和 emoji 乱码
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    healthcheck:
+      # 只有数据库真正能响应 ping 后，market 才会启动
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      # MySQL 数据目录持久化
+      - market_mysql_data:/var/lib/mysql
+
+  # ---------- Spring Boot 应用（包含 Vue SPA 与 Flyway 迁移） ----------
+  market:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: market-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      # 容器内通过 Compose 服务名 mysql 访问数据库
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-lab_reservation}
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET（至少 32 字节）}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-120}
+      # 上传文件写入命名卷，不在容器重建后丢失
+      UPLOAD_DIR: /app/uploads
+      TZ: Asia/Shanghai
+    volumes:
+      - market_uploads:/app/uploads
+
+# 命名卷：MySQL 数据与上传文件跨容器重建持久化
+volumes:
+  market_mysql_data:
+  market_uploads:

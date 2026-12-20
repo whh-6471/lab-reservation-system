@@ -24,7 +24,9 @@ public class WebConfig implements WebMvcConfigurer {
                         "/login", "/register", "/logout",
                         "/css/**", "/js/**", "/images/**",
                         "/error", "/error/**", "/favicon.ico",
-                        "/api/**"
+                        "/api/**",
+                        // Vue SPA 使用独立的路由守卫与 JWT，不走服务端 Session 登录拦截
+                        "/app", "/app/**"
                 );
     }
 

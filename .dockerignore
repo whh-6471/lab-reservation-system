@@ -1,0 +1,28 @@
+# 构建镜像时不发送到 Docker 守护进程的文件
+# 版本控制与本地环境密钥
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# 本地构建缓存与依赖，容器内会重新安装
+target
+node_modules
+frontend/node_modules
+frontend/dist
+src/main/resources/static/app
+
+# 本地运行数据与日志
+uploads
+*.log
+
+# IDE 与本机系统文件
+.idea
+.vscode
+*.iml
+.DS_Store
+
+# 文档与手工 SQL 不参与镜像构建
+docs
+sql

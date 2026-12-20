@@ -73,7 +73,7 @@ mysql -u root -p < sql/lab_reservation.sql
 
 也可以使用 Navicat / DataGrip / MySQL Workbench 打开 `sql/lab_reservation.sql` 后整体执行。
 
-脚本会创建 10 张表并写入演示数据：
+脚本会创建 11 张表并写入演示数据：
 
 | 表名 | 说明 |
 | --- | --- |
@@ -87,36 +87,34 @@ mysql -u root -p < sql/lab_reservation.sql
 | `announcement` | 系统公告表 |
 | `permissions` | 权限点表，由 `DataSeeder` 启动时幂等初始化 |
 | `role_permissions` | 角色权限映射表，由 `DataSeeder` 启动时幂等初始化 |
+| `audit_logs` | 管理操作审计日志表（审核、用户状态/角色、规则配置） |
 
-### 2. 修改数据库连接
+### 2. 配置环境变量
 
-编辑 `src/main/resources/application.yml`，将账号密码改为本机 MySQL 的实际配置：
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/lab_reservation?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: 你的密码
-```
-
-### 3. 启动系统
-
-启动前需设置 JWT 环境变量。`JWT_SECRET` 至少 32 字节；`JWT_EXPIRE_MINUTES` 缺省为 120（2 小时）：
+复制根目录的 `.env.example` 为 `.env`，按本机环境填写数据库、JWT、上传目录等参数：
 
 ```bash
 # macOS / Linux
-export JWT_SECRET='请替换为至少32字节的随机密钥'
-export JWT_EXPIRE_MINUTES=120
+cp .env.example .env
+# Windows
+copy .env.example .env
 ```
 
-```powershell
-# Windows PowerShell
-$env:JWT_SECRET='请替换为至少32字节的随机密钥'
-$env:JWT_EXPIRE_MINUTES='120'
-```
+`application.yml` 通过 `${DB_HOST}`、`${DB_PASSWORD}`、`${JWT_SECRET}` 等占位符读取环境变量，并会可选加载项目根目录 `.env`；没有 `.env` 时也可以直接使用系统环境变量。至少需要配置：
 
-IDEA 方式：导入根目录 `pom.xml` 为 Maven 工程，确认 Project SDK 为 JDK 21，在运行配置中设置上述环境变量，运行 `LabReservationApplication`。
+- `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_USERNAME`、`DB_PASSWORD`
+- `JWT_SECRET`（至少 32 字节）
+- `SERVER_PORT`（默认 8080）
+- `JWT_EXPIRE_MINUTES`（默认 120）
+- `UPLOAD_DIR`（上传根目录）
+
+`.env` 已被 `.gitignore` 忽略，不要提交真实密码或密钥。
+
+### 3. 启动系统
+
+启动前请确认 `.env` 或系统环境变量中已经设置数据库连接与 `JWT_SECRET`。
+
+IDEA 方式：导入根目录 `pom.xml` 为 Maven 工程，确认 Project SDK 为 JDK 21，并在运行配置中提供上述环境变量（或让工作目录下的 `.env` 被加载），运行 `LabReservationApplication`。
 
 命令行方式（项目已自带 Maven Wrapper，无需本机安装 Maven）：
 
@@ -136,7 +134,40 @@ java -jar target/lab-reservation-system.jar
 
 > Wrapper 会自动下载 Maven 3.10.0，但不负责安装 JDK。若命令行里 `java -version` 显示的不是 21，需先把 `JAVA_HOME` 指向 JDK 21 再执行上述命令。
 
-启动成功后访问：<http://localhost:8080>，未登录会自动跳转登录页。
+### 4. 构建并托管 Vue 前端
+
+Vue 前端部署在 `/app/` 子路径，与现有 Thymeleaf 页面共存。`src/main/resources/static/` 已被 `.gitignore` 忽略，部署前需要先构建并复制：
+
+```bash
+cd frontend
+npm run build
+rm -rf ../src/main/resources/static/app
+mkdir -p ../src/main/resources/static/app
+cp -R dist/. ../src/main/resources/static/app/
+```
+
+启动后：
+
+- 现有 Thymeleaf 实验室预约页面：<http://localhost:8080/>
+- Vue SPA：<http://localhost:8080/app/>
+
+`SpaForwardController` 会对 `/app/**` 下的前端路由做刷新回退，不会拦截 `/api` 和 `/app/assets` 等静态资源。
+
+### 5. Docker Compose 启动（含 MySQL）
+
+需要 Docker Desktop 已启动，并先在根目录准备 `.env`（至少设置 `DB_PASSWORD`、`JWT_SECRET`，可从 `.env.example` 复制）：
+
+```bash
+docker compose up -d --build
+docker compose logs -f market
+```
+
+- MySQL 使用 `mysql:8.0`，通过健康检查后再启动 `market`。
+- Flyway 在应用启动时自动执行 `src/main/resources/db/migration` 下的 V1、V2 迁移。
+- MySQL 数据保存到 `market_mysql_data`，上传目录 `/app/uploads` 保存到 `market_uploads`。
+- 默认使用 `DB_USERNAME=root` 和 `DB_PASSWORD` 作为 MySQL root 密码；请与 `.env` 保持一致。
+- 访问 <http://localhost:8080>（Thymeleaf）和 <http://localhost:8080/app/>（Vue）。
+- `docker compose down` 保留数据卷；`docker compose down -v` 会删除数据卷，请谨慎执行。
 
 ## 五、演示账号
 

@@ -66,7 +66,8 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  // 与 Vite 的 base 保持一致，刷新 /app/xxx 时由后端 SpaForwardController 回退到 /app/index.html
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   scrollBehavior: () => ({ top: 0 }),
 })

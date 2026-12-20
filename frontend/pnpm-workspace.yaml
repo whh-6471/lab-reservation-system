@@ -1,2 +1,5 @@
+# pnpm 9 要求显式声明 workspace 包；此项目只有 frontend 自身一个包
+packages:
+  - '.'
 allowBuilds:
   esbuild: true

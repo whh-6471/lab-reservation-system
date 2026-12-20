@@ -63,6 +63,16 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Flyway：Spring Boot 4 需通过 starter 引入自动配置，启动时自动执行 MySQL 迁移 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <!-- Lombok 简化实体与表单代码 -->
         <dependency>
             <groupId>org.projectlombok</groupId>

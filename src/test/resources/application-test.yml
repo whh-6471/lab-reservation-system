@@ -9,6 +9,9 @@ spring:
     hibernate:
       ddl-auto: none
     show-sql: false
+  flyway:
+    # 测试库由 schema-test.sql/data-test.sql 初始化，不执行生产 MySQL 迁移
+    enabled: false
   sql:
     init:
       mode: always
