@@ -6,17 +6,17 @@ import com.campus.lab.common.ApiResult;
 import com.campus.lab.common.ReservationStatus;
 import com.campus.lab.entity.Reservation;
 import com.campus.lab.form.AuditForm;
-import com.campus.lab.interceptor.TokenInterceptor;
+import com.campus.lab.security.AuthenticatedUser;
 import com.campus.lab.service.ReservationService;
-import com.campus.lab.util.JwtUtil;
 import com.campus.lab.vo.PageVO;
 import com.campus.lab.vo.ReservationVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,20 +33,20 @@ public class TeacherAuditApiController {
     private final ReservationService reservationService;
 
     /** tab=pending 全站待审核；tab=audited 当前登录教师审核过的记录 */
+    @PreAuthorize("hasAuthority('reservation:read-all')")
     @GetMapping("/audits")
     public ApiResult<PageVO<ReservationVO>> audits(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
             @RequestParam(defaultValue = "pending") String tab,
             @RequestParam(required = false) Long labId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String date,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        ApiGuard.requireTeacherOrAdmin(payload);
         int pageNo = ApiGuard.safePage(page);
         int pageSize = ApiGuard.safeSize(size);
         Page<Reservation> data = "audited".equals(tab)
-                ? reservationService.auditedPage(ApiGuard.asLoginUser(payload), null, labId, keyword,
+                ? reservationService.auditedPage(currentUser, null, labId, keyword,
                         ApiGuard.parseDate(date), pageNo, pageSize)
                 : reservationService.allPage(ReservationStatus.PENDING, labId, keyword,
                         ApiGuard.parseDate(date), pageNo, pageSize);
@@ -55,28 +55,27 @@ public class TeacherAuditApiController {
     }
 
     /** 通过或驳回 */
+    @PreAuthorize("hasAuthority('reservation:review')")
     @PostMapping("/audits/{id}")
     public ApiResult<Void> audit(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
             @PathVariable Long id,
             @RequestBody AuditForm form) {
-        ApiGuard.requireTeacherOrAdmin(payload);
         reservationService.find(id).orElseThrow(() -> new ApiException(40401, "预约记录不存在"));
-        reservationService.audit(id, ApiGuard.asLoginUser(payload), form);
+        reservationService.audit(id, currentUser, form);
         return ApiResult.ok(null);
     }
 
     /** 全部预约（教师视角），与管理员列表同实现 */
+    @PreAuthorize("hasAuthority('reservation:read-all')")
     @GetMapping("/reservations")
     public ApiResult<PageVO<ReservationVO>> all(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long labId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String date,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        ApiGuard.requireTeacherOrAdmin(payload);
         int pageNo = ApiGuard.safePage(page);
         int pageSize = ApiGuard.safeSize(size);
         Page<Reservation> data = reservationService.allPage(status, labId, keyword, ApiGuard.parseDate(date),

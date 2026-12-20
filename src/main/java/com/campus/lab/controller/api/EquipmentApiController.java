@@ -5,21 +5,19 @@ import com.campus.lab.common.ApiGuard;
 import com.campus.lab.common.ApiResult;
 import com.campus.lab.entity.Equipment;
 import com.campus.lab.form.EquipmentForm;
-import com.campus.lab.interceptor.TokenInterceptor;
 import com.campus.lab.service.EquipmentService;
-import com.campus.lab.util.JwtUtil;
 import com.campus.lab.vo.EquipmentVO;
 import com.campus.lab.vo.PageVO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,6 +35,7 @@ public class EquipmentApiController {
     private final EquipmentService equipmentService;
 
     /** 设备分页列表，学生只读 */
+    @PreAuthorize("hasAuthority('equipment:read')")
     @GetMapping("/api/v1/equipments")
     public ApiResult<PageVO<EquipmentVO>> list(@RequestParam(required = false) String keyword,
                                                @RequestParam(required = false) Long labId,
@@ -52,51 +51,44 @@ public class EquipmentApiController {
     }
 
     /** 设备分类，筛选用 */
+    @PreAuthorize("hasAuthority('equipment:read')")
     @GetMapping("/api/v1/equipments/categories")
     public ApiResult<List<String>> categories() {
         return ApiResult.ok(equipmentService.categories());
     }
 
     /** 新增设备：编号重复 40901，所属实验室不存在 40401 */
+    @PreAuthorize("hasAuthority('equipment:manage')")
     @PostMapping("/api/v1/admin/equipments")
-    public ApiResult<EquipmentVO> create(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
-            @Valid @RequestBody EquipmentForm form) {
-        ApiGuard.requireAdmin(payload);
+    public ApiResult<EquipmentVO> create(@Valid @RequestBody EquipmentForm form) {
         form.setId(null);
         return ApiResult.ok(EquipmentVO.from(equipmentService.save(form)));
     }
 
     /** 编辑设备 */
+    @PreAuthorize("hasAuthority('equipment:manage')")
     @PutMapping("/api/v1/admin/equipments/{id}")
-    public ApiResult<EquipmentVO> update(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
-            @PathVariable Long id,
-            @Valid @RequestBody EquipmentForm form) {
-        ApiGuard.requireAdmin(payload);
+    public ApiResult<EquipmentVO> update(@PathVariable Long id,
+                                         @Valid @RequestBody EquipmentForm form) {
         requireEquipment(id);
         form.setId(id);
         return ApiResult.ok(EquipmentVO.from(equipmentService.save(form)));
     }
 
     /** 删除设备 */
+    @PreAuthorize("hasAuthority('equipment:manage')")
     @DeleteMapping("/api/v1/admin/equipments/{id}")
-    public ApiResult<Void> delete(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
-            @PathVariable Long id) {
-        ApiGuard.requireAdmin(payload);
+    public ApiResult<Void> delete(@PathVariable Long id) {
         requireEquipment(id);
         equipmentService.delete(id);
         return ApiResult.ok(null);
     }
 
     /** 变更设备状态：维修登记、报废登记、恢复正常共用 */
+    @PreAuthorize("hasAuthority('equipment:manage')")
     @PatchMapping("/api/v1/admin/equipments/{id}/status")
-    public ApiResult<Void> changeStatus(
-            @RequestAttribute(TokenInterceptor.ATTR_LOGIN_USER) JwtUtil.TokenPayload payload,
-            @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
-        ApiGuard.requireAdmin(payload);
+    public ApiResult<Void> changeStatus(@PathVariable Long id,
+                                        @RequestBody(required = false) Map<String, String> body) {
         requireEquipment(id);
         equipmentService.changeStatus(id, body == null ? null : body.get("status"));
         return ApiResult.ok(null);

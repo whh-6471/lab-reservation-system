@@ -65,6 +65,13 @@ public class User {
         return status != null && status == 1 ? "启用" : "禁用";
     }
 
+    /**
+     * 现有 sys_user.status 以 0 表示禁用，等价于认证需求中的 banned。
+     */
+    public boolean isBanned() {
+        return status == null || status != 1;
+    }
+
     public String getCreateTimeText() {
         return createTime == null ? "-" : createTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
     }

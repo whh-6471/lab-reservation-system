@@ -11,9 +11,9 @@ public class LoginVO {
     private final String token;
     private final String tokenType;
     private final long expiresIn;
-    private final UserVO user;
+    private final AuthUserVO user;
 
-    public LoginVO(String token, String tokenType, long expiresIn, UserVO user) {
+    public LoginVO(String token, String tokenType, long expiresIn, AuthUserVO user) {
         this.token = token;
         this.tokenType = tokenType;
         this.expiresIn = expiresIn;

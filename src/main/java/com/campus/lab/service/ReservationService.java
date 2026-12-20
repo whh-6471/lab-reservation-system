@@ -1,9 +1,11 @@
 package com.campus.lab.service;
 
 import com.campus.lab.common.ApiException;
+import com.campus.lab.common.BizException;
 import com.campus.lab.common.BusinessException;
 import com.campus.lab.common.LoginUser;
 import com.campus.lab.common.ReservationStatus;
+import com.campus.lab.common.Role;
 import com.campus.lab.entity.AuditRecord;
 import com.campus.lab.entity.Lab;
 import com.campus.lab.entity.Reservation;
@@ -178,6 +180,31 @@ public class ReservationService {
     }
 
     /**
+     * 数据权限：学生只能查看自己的预约，教师和管理员可以查看全部。
+     */
+    public Reservation getVisible(Long id, LoginUser currentUser) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new ApiException(40401, "预约记录不存在"));
+        boolean staff = Role.ADMIN.equals(currentUser.getRole())
+                || Role.TEACHER.equals(currentUser.getRole());
+        if (!staff && !Objects.equals(reservation.getApplicantId(), currentUser.getId())) {
+            throw new BizException(403, 1003, "无权查看该预约记录");
+        }
+        return reservation;
+    }
+
+    /**
+     * 详情页“是否可取消”标记，只根据当前用户和预约状态计算，不做权限放行。
+     */
+    public boolean canCancel(Reservation reservation, Long currentUserId) {
+        boolean cancellableStatus = ReservationStatus.PENDING.equals(reservation.getStatus())
+                || ReservationStatus.APPROVED.equals(reservation.getStatus());
+        return cancellableStatus
+                && Objects.equals(reservation.getApplicantId(), currentUserId)
+                && !reservation.isStarted();
+    }
+
+    /**
      * 教师审核：通过或驳回，已审核的预约不可重复审核
      */
     @Transactional
@@ -218,9 +245,11 @@ public class ReservationService {
      */
     @Transactional
     public void cancel(Long id, LoginUser user, String reason) {
-        Reservation reservation = get(id);
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new ApiException(40401, "预约记录不存在"));
+        // 数据权限：申请人与当前登录用户不一致时，统一按 403 / 1003 拒绝
         if (!Objects.equals(reservation.getApplicantId(), user.getId())) {
-            throw new BusinessException("只能取消自己的预约");
+            throw new BizException(403, 1003, "只能取消自己的预约");
         }
         if (!ReservationStatus.PENDING.equals(reservation.getStatus())
                 && !ReservationStatus.APPROVED.equals(reservation.getStatus())) {

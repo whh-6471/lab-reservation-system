@@ -36,6 +36,9 @@ public class JwtUtil {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("security.jwt.secret 长度不足 32 字节，无法安全签发 Token");
         }
+        if (expireMinutes <= 0) {
+            throw new IllegalStateException("security.jwt.expire-minutes 必须大于 0");
+        }
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
         this.expireSeconds = expireMinutes * 60;
     }
@@ -44,7 +47,8 @@ public class JwtUtil {
         return expireSeconds;
     }
 
-    public String generate(Long userId, String username, String role) {        long now = Instant.now().getEpochSecond();
+    public String generate(Long userId, String username, String role) {
+        long now = Instant.now().getEpochSecond();
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("sub", String.valueOf(userId));
         payload.put("username", username);

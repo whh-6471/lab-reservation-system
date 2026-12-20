@@ -2,6 +2,7 @@ package com.campus.lab.controller.api;
 
 import com.campus.lab.common.ApiException;
 import com.campus.lab.common.ApiResult;
+import com.campus.lab.common.BizException;
 import com.campus.lab.common.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -9,6 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -55,6 +57,22 @@ public class ApiExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResult<Void>> handleBusiness(BusinessException e) {
         return ResponseEntity.badRequest().body(ApiResult.<Void>error(40001, e.getMessage()));
+    }
+
+    @ExceptionHandler(BizException.class)
+    public ResponseEntity<ApiResult<Void>> handleBiz(BizException e) {
+        return ResponseEntity.status(e.getStatus())
+                .body(ApiResult.<Void>error(e.getCode(), e.getMessage()));
+    }
+
+    /**
+     * @PreAuthorize 在方法调用时抛出的 AccessDeniedException 会先进入这里，
+     * 返回与 RestAccessDeniedHandler 一致的 403 / 1003。
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResult<Void>> handleAccessDenied() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResult.<Void>error(1003, "无权限访问"));
     }
 
     @ExceptionHandler(Exception.class)

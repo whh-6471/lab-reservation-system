@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    # 权限集成测试使用独立的内存测试库，不连接开发库 lab_reservation
+    url: jdbc:h2:mem:lab_reservation_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:sql/schema-test.sql
+      data-locations: classpath:sql/data-test.sql
+      encoding: UTF-8
+
+logging:
+  level:
+    root: warn
+    com.campus.lab: warn
+
+security:
+  jwt:
+    secret: permission-integration-test-secret-key-2026-0123456789
+    expire-minutes: 120

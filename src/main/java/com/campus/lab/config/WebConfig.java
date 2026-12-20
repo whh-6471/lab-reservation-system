@@ -1,7 +1,6 @@
 package com.campus.lab.config;
 
 import com.campus.lab.interceptor.AuthInterceptor;
-import com.campus.lab.interceptor.TokenInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -16,7 +15,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
-    private final TokenInterceptor tokenInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -27,14 +25,6 @@ public class WebConfig implements WebMvcConfigurer {
                         "/css/**", "/js/**", "/images/**",
                         "/error", "/error/**", "/favicon.ico",
                         "/api/**"
-                );
-
-        registry.addInterceptor(tokenInterceptor)
-                .addPathPatterns("/api/**")
-                .excludePathPatterns(
-                        "/api/health",
-                        "/api/v1/auth/login",
-                        "/api/v1/auth/register"
                 );
     }
 

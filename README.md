@@ -12,7 +12,8 @@
 | 数据库 | MySQL 8.0、HikariCP 连接池 |
 | 页面层 | Thymeleaf 3.1 模板引擎、原生 CSS/JavaScript |
 | 表单校验 | Jakarta Bean Validation（`@Valid` + `BindingResult`） |
-| 其他 | Lombok、`@Scheduled` 定时任务、Session 拦截器鉴权 |
+| 安全 | Spring Security 7（无状态 JWT、`@PreAuthorize`、BCrypt）；页面保留 Session 拦截器 |
+| 其他 | Lombok、`@Scheduled` 定时任务 |
 
 ## 二、工程结构
 
@@ -26,7 +27,7 @@
     ├── java/com/campus/lab/
     │   ├── LabReservationApplication.java  # 启动类（含定时任务开关）
     │   ├── common/                         # 角色、状态常量、登录用户、分页工具、业务异常
-    │   ├── config/                         # 拦截器注册、全局模型、Web 配置
+    │   ├── config/                         # Spring Security、拦截器注册、全局模型、Web 配置
     │   ├── controller/                     # 页面控制器与全局异常处理
     │   ├── entity/                         # JPA 实体：用户/实验室/预约/设备/审核记录/公告/配置
     │   ├── form/                           # 表单对象（登录、注册、预约、审核、用户、实验室等）
@@ -72,7 +73,7 @@ mysql -u root -p < sql/lab_reservation.sql
 
 也可以使用 Navicat / DataGrip / MySQL Workbench 打开 `sql/lab_reservation.sql` 后整体执行。
 
-脚本会创建 7 张表并写入演示数据：
+脚本会创建 10 张表并写入演示数据：
 
 | 表名 | 说明 |
 | --- | --- |
@@ -84,6 +85,8 @@ mysql -u root -p < sql/lab_reservation.sql
 | `audit_record` | 预约审核记录表 |
 | `system_config` | 预约规则配置表 |
 | `announcement` | 系统公告表 |
+| `permissions` | 权限点表，由 `DataSeeder` 启动时幂等初始化 |
+| `role_permissions` | 角色权限映射表，由 `DataSeeder` 启动时幂等初始化 |
 
 ### 2. 修改数据库连接
 
@@ -99,7 +102,21 @@ spring:
 
 ### 3. 启动系统
 
-IDEA 方式：导入根目录 `pom.xml` 为 Maven 工程，确认 Project SDK 为 JDK 21，运行 `LabReservationApplication`。
+启动前需设置 JWT 环境变量。`JWT_SECRET` 至少 32 字节；`JWT_EXPIRE_MINUTES` 缺省为 120（2 小时）：
+
+```bash
+# macOS / Linux
+export JWT_SECRET='请替换为至少32字节的随机密钥'
+export JWT_EXPIRE_MINUTES=120
+```
+
+```powershell
+# Windows PowerShell
+$env:JWT_SECRET='请替换为至少32字节的随机密钥'
+$env:JWT_EXPIRE_MINUTES='120'
+```
+
+IDEA 方式：导入根目录 `pom.xml` 为 Maven 工程，确认 Project SDK 为 JDK 21，在运行配置中设置上述环境变量，运行 `LabReservationApplication`。
 
 命令行方式（项目已自带 Maven Wrapper，无需本机安装 Maven）：
 
@@ -130,7 +147,7 @@ java -jar target/lab-reservation-system.jar
 | 学生 | s001 / s002 / s003 | 123456 | 提交预约、查看与取消记录 |
 | 学生（禁用） | s004 | 123456 | 用于验证禁用账号无法登录 |
 
-> 密码以 MD5 存储，仅用于教学演示；生产环境请改用 BCrypt 并启用 HTTPS。
+> 新注册用户和登录时自动升级的存量密码均使用 BCrypt 存储；演示数据中部分尚未登录过的存量密码仍为 MD5，仅用于教学演示。生产环境请启用 HTTPS。
 
 ## 六、功能与页面
 
@@ -176,7 +193,8 @@ java -jar target/lab-reservation-system.jar
 - 预约日期须在今天至「最多提前预约天数」范围内；时段须落在实验室开放时间内；人数不超过容量；时长不超过配置上限；已开始的时段不可预约。
 - 学生可取消未开始且状态为待审核/已通过的预约；管理员可强制取消任意未结束预约，支持批量操作。
 - 定时任务每分钟将结束时间已过的待审核/已通过预约自动置为 `EXPIRED`（已过期）。
-- 鉴权：Session + 拦截器按 URL 前缀控制角色（`/admin/**` 管理员、`/teacher/**` 教师、`/student/**` 学生），未登录跳转登录页，越权返回 403；Controller 内对预约详情再次校验归属。
+- API 鉴权：Spring Security 无状态 JWT；`JwtAuthenticationFilter` 将用户 id、角色与权限点装入 `SecurityContext`；Controller 方法用 `@PreAuthorize("hasAuthority('权限点')")` 校验，未登录返回 401/1002，权限不足返回 403/1003；预约详情与取消等数据归属校验在 Service 层完成，不符时抛出 `BizException(403, 1003)`。
+- 页面鉴权：Thymeleaf 页面仍由 `AuthInterceptor` 基于 Session 按 URL 前缀控制角色，未登录跳转登录页，越权返回 403。
 
 ## 八、实现要点
 

@@ -254,3 +254,33 @@ SELECT
     CASE WHEN ((n - 1) % 20) + 1 = 18 THEN '投影设备检修中' ELSE NULL END
 FROM seq
 ORDER BY n;
+
+-- ------------------------------------------------------------
+-- 9. 权限点表（与 docs/04-权限.md 第 1 节对应）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS permissions (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    code        VARCHAR(80)  NOT NULL COMMENT '权限点编码：模块:动作',
+    module      VARCHAR(50)  NOT NULL COMMENT '模块',
+    action      VARCHAR(50)  NOT NULL COMMENT '动作',
+    description VARCHAR(255) NOT NULL COMMENT '权限点说明',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_permission_code (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '权限点表';
+
+-- ------------------------------------------------------------
+-- 10. 角色权限表（与 docs/04-权限.md 第 2 节对应）
+-- 初始数据由 DataSeeder 在应用启动时幂等写入
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS role_permissions (
+    id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    role          VARCHAR(20) NOT NULL COMMENT '角色：STUDENT 学生 / TEACHER 教师 / ADMIN 管理员',
+    permission_id BIGINT      NOT NULL COMMENT '权限点ID',
+    create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_permission (role, permission_id),
+    KEY idx_role_permissions_permission (permission_id),
+    CONSTRAINT fk_role_permissions_permission FOREIGN KEY (permission_id)
+        REFERENCES permissions (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '角色权限表';
