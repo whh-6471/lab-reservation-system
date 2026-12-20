@@ -2,11 +2,13 @@ package com.campus.lab.controller;
 
 import com.campus.lab.common.ApiException;
 import com.campus.lab.common.BusinessException;
+import com.campus.lab.common.LoginUser;
 import com.campus.lab.common.PageUtils;
 import com.campus.lab.entity.Reservation;
 import com.campus.lab.form.BatchCancelForm;
 import com.campus.lab.service.LabService;
 import com.campus.lab.service.ReservationService;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
@@ -62,9 +64,11 @@ public class ReservationManageController {
     @PostMapping("/admin/reservations/{id}/force-cancel")
     public String forceCancel(@PathVariable Long id,
                               @RequestParam(required = false) String reason,
+                              HttpSession session,
                               RedirectAttributes redirectAttributes) {
+        LoginUser operator = (LoginUser) session.getAttribute("loginUser");
         try {
-            reservationService.forceCancel(id, reason);
+            reservationService.forceCancel(id, operator, reason);
             redirectAttributes.addFlashAttribute("msg", "预约已强制取消");
         } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
@@ -75,9 +79,11 @@ public class ReservationManageController {
     /** 管理员批量强制取消 */
     @PostMapping("/admin/reservations/batch-cancel")
     public String batchCancel(@ModelAttribute BatchCancelForm form,
+                              HttpSession session,
                               RedirectAttributes redirectAttributes) {
+        LoginUser operator = (LoginUser) session.getAttribute("loginUser");
         try {
-            int count = reservationService.batchCancel(form.getIds(), form.getReason());
+            int count = reservationService.batchCancel(form.getIds(), operator, form.getReason());
             redirectAttributes.addFlashAttribute("msg", "已批量取消 " + count + " 条预约");
         } catch (BusinessException | ApiException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());

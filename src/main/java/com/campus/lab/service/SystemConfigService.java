@@ -1,20 +1,24 @@
 package com.campus.lab.service;
 
+import com.campus.lab.common.LoginUser;
 import com.campus.lab.entity.SystemConfig;
 import com.campus.lab.form.ConfigForm;
 import com.campus.lab.repository.SystemConfigRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 预约规则配置业务
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SystemConfigService {
 
     private final SystemConfigRepository systemConfigRepository;
+    private final AuditLogService auditLogService;
 
     public SystemConfig get() {
         return systemConfigRepository.findFirstByOrderByIdAsc().orElseGet(() -> {
@@ -41,11 +45,17 @@ public class SystemConfigService {
     }
 
     @Transactional
-    public void save(ConfigForm form) {
+    public void save(ConfigForm form, LoginUser operator) {
         SystemConfig config = get();
         config.setMaxDurationHours(form.getMaxDurationHours());
         config.setAdvanceDays(form.getAdvanceDays());
         config.setBookingRules(form.getBookingRules().trim());
         systemConfigRepository.save(config);
+        auditLogService.record(operator, AuditLogService.ACTION_SYSTEM_CONFIG_UPDATE,
+                AuditLogService.TARGET_SYSTEM_CONFIG, config.getId().longValue(),
+                "maxDurationHours=" + config.getMaxDurationHours()
+                        + ",advanceDays=" + config.getAdvanceDays());
+        log.info("预约规则配置变更 configId={} maxDurationHours={} advanceDays={} operatorId={}",
+                config.getId(), config.getMaxDurationHours(), config.getAdvanceDays(), operator.getId());
     }
 }

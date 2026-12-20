@@ -29,7 +29,11 @@ class JwtUtilTest {
     void tamperedTokenIsRejected() {
         JwtUtil jwtUtil = new JwtUtil(TEST_SECRET, 120);
         String token = jwtUtil.generate(42L, "2023001", "STUDENT");
-        String tampered = token.substring(0, token.length() - 1) + (token.endsWith("a") ? "b" : "a");
+        // 改签名段中间字符；改最后一个字符可能只改变 Base64 未使用位，导致篡改未被检测
+        int position = token.lastIndexOf('.') + 10;
+        char original = token.charAt(position);
+        char replacement = original == 'A' ? 'B' : 'A';
+        String tampered = token.substring(0, position) + replacement + token.substring(position + 1);
 
         assertThatThrownBy(() -> jwtUtil.verify(tampered))
                 .isInstanceOf(IllegalArgumentException.class);

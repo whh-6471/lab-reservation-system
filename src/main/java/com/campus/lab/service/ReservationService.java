@@ -18,6 +18,7 @@ import com.campus.lab.repository.ReservationRepository;
 import com.campus.lab.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
 /**
  * 预约全流程业务：提交、查询、审核、取消、过期
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReservationService {
@@ -50,12 +52,17 @@ public class ReservationService {
     private final UserRepository userRepository;
     private final AuditRecordRepository auditRecordRepository;
     private final SystemConfigService systemConfigService;
+    private final AuditLogService auditLogService;
 
     /**
      * 提交预约，提交后状态为待审核
      */
     @Transactional
     public Long create(ReservationForm form, LoginUser loginUser) {
+        // 管理端、教师端均不得参与预约；页面和 API 两条入口都在 Service 再兜底一次
+        if (!Role.STUDENT.equals(loginUser.getRole())) {
+            throw new BusinessException("仅学生可以提交预约");
+        }
         // 先锁实验室行，保证同一实验室的并发提交串行执行，冲突检测才可靠
         Lab lab = labRepository.findByIdForUpdate(form.getLabId())
                 .orElseThrow(() -> new BusinessException("实验室不存在"));
@@ -109,6 +116,8 @@ public class ReservationService {
         reservation.setRemark(form.getRemark());
         reservation.setStatus(ReservationStatus.PENDING);
         reservationRepository.save(reservation);
+        log.info("预约提交成功 reservationId={} applicantId={} labId={} status={}",
+                reservation.getId(), applicant.getId(), lab.getId(), ReservationStatus.PENDING);
         return reservation.getId();
     }
 
@@ -188,6 +197,8 @@ public class ReservationService {
         boolean staff = Role.ADMIN.equals(currentUser.getRole())
                 || Role.TEACHER.equals(currentUser.getRole());
         if (!staff && !Objects.equals(reservation.getApplicantId(), currentUser.getId())) {
+            log.warn("权限被拒绝 userId={} username={} role={} reservationId={} reason=DATA_OWNERSHIP_VIEW",
+                    currentUser.getId(), currentUser.getUsername(), currentUser.getRole(), id);
             throw new BizException(403, 1003, "无权查看该预约记录");
         }
         return reservation;
@@ -238,6 +249,11 @@ public class ReservationService {
         record.setAction(action);
         record.setReason("REJECT".equals(action) ? form.getReason().trim() : null);
         auditRecordRepository.save(record);
+        auditLogService.record(auditor, AuditLogService.ACTION_RESERVATION_AUDIT,
+                AuditLogService.TARGET_RESERVATION, id,
+                "action=" + action + ",from=PENDING,to=" + nextStatus);
+        log.info("预约审核完成 reservationId={} action={} from=PENDING to={} auditorId={}",
+                id, action, nextStatus, auditorUser.getId());
     }
 
     /**
@@ -249,6 +265,8 @@ public class ReservationService {
                 .orElseThrow(() -> new ApiException(40401, "预约记录不存在"));
         // 数据权限：申请人与当前登录用户不一致时，统一按 403 / 1003 拒绝
         if (!Objects.equals(reservation.getApplicantId(), user.getId())) {
+            log.warn("权限被拒绝 userId={} username={} role={} reservationId={} reason=DATA_OWNERSHIP_CANCEL",
+                    user.getId(), user.getUsername(), user.getRole(), id);
             throw new BizException(403, 1003, "只能取消自己的预约");
         }
         if (!ReservationStatus.PENDING.equals(reservation.getStatus())
@@ -259,31 +277,37 @@ public class ReservationService {
                 .isAfter(LocalDateTime.now())) {
             throw new ApiException(40901, "预约已经开始，无法取消");
         }
+        String previousStatus = reservation.getStatus();
         reservation.setStatus(ReservationStatus.CANCELLED);
         reservation.setCancelReason(reason == null || reason.isBlank() ? "申请人主动取消" : reason.trim());
         reservationRepository.save(reservation);
+        log.info("预约状态变更 reservationId={} from={} to={} operatorId={}",
+                id, previousStatus, ReservationStatus.CANCELLED, user.getId());
     }
 
     /**
      * 管理员强制取消
      */
     @Transactional
-    public void forceCancel(Long id, String reason) {
+    public void forceCancel(Long id, LoginUser operator, String reason) {
         Reservation reservation = get(id);
         if (!ReservationStatus.PENDING.equals(reservation.getStatus())
                 && !ReservationStatus.APPROVED.equals(reservation.getStatus())) {
             throw new ApiException(40901, "只能取消待审核或已通过的预约");
         }
+        String previousStatus = reservation.getStatus();
         reservation.setStatus(ReservationStatus.CANCELLED);
         reservation.setCancelReason(reason == null || reason.isBlank() ? "管理员强制取消" : reason.trim());
         reservationRepository.save(reservation);
+        log.info("预约状态变更 reservationId={} from={} to={} operatorId={} type=FORCE_CANCEL",
+                id, previousStatus, ReservationStatus.CANCELLED, operator.getId());
     }
 
     /**
      * 管理员批量强制取消
      */
     @Transactional
-    public int batchCancel(List<Long> ids, String reason) {
+    public int batchCancel(List<Long> ids, LoginUser operator, String reason) {
         if (ids == null || ids.isEmpty()) {
             throw new BusinessException("请先勾选需要取消的预约");
         }
@@ -292,10 +316,13 @@ public class ReservationService {
             Reservation reservation = get(id);
             if (ReservationStatus.PENDING.equals(reservation.getStatus())
                     || ReservationStatus.APPROVED.equals(reservation.getStatus())) {
+                String previousStatus = reservation.getStatus();
                 reservation.setStatus(ReservationStatus.CANCELLED);
                 reservation.setCancelReason(reason == null || reason.isBlank() ? "管理员批量强制取消" : reason.trim());
                 reservationRepository.save(reservation);
                 count++;
+                log.info("预约状态变更 reservationId={} from={} to={} operatorId={} type=BATCH_CANCEL",
+                        id, previousStatus, ReservationStatus.CANCELLED, operator.getId());
             }
         }
         if (count == 0) {

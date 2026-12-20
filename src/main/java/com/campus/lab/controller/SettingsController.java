@@ -1,7 +1,9 @@
 package com.campus.lab.controller;
 
+import com.campus.lab.common.LoginUser;
 import com.campus.lab.form.ConfigForm;
 import com.campus.lab.service.SystemConfigService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -32,12 +34,13 @@ public class SettingsController {
 
     @PostMapping("/admin/settings")
     public String save(@Valid @ModelAttribute("configForm") ConfigForm form, BindingResult bindingResult,
-                       Model model, RedirectAttributes redirectAttributes) {
+                       HttpSession session, Model model, RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             model.addAttribute("config", systemConfigService.get());
             return "admin/settings";
         }
-        systemConfigService.save(form);
+        LoginUser operator = (LoginUser) session.getAttribute("loginUser");
+        systemConfigService.save(form, operator);
         redirectAttributes.addFlashAttribute("msg", "预约规则已保存");
         return "redirect:/admin/settings";
     }

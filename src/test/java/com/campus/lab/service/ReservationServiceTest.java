@@ -43,12 +43,15 @@ class ReservationServiceTest {
     @Mock
     private SystemConfigService systemConfigService;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     private ReservationService reservationService;
 
     @BeforeEach
     void setUp() {
         reservationService = new ReservationService(reservationRepository, labRepository, userRepository,
-                auditRecordRepository, systemConfigService);
+                auditRecordRepository, systemConfigService, auditLogService);
     }
 
     @Test

@@ -23,11 +23,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -162,6 +165,22 @@ class AuthApiControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101))
                 .andExpect(jsonPath("$.message").value("学号或密码错误"));
+    }
+
+    @Test
+    void login_returnsGeneric500WithoutLeakingExceptionDetail() throws Exception {
+        when(authService.tokenLogin(any()))
+                .thenThrow(new RuntimeException("boom-detail-not-for-client"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"studentNo":"2023001","password":"abc12345"}
+                                """))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value(5000))
+                .andExpect(jsonPath("$.message").value("服务器内部错误"))
+                .andExpect(content().string(not(containsString("boom-detail-not-for-client"))));
     }
 
     @Test

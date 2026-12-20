@@ -47,7 +47,8 @@ public class AdminUserController {
 
     @PostMapping("/admin/users/save")
     public String save(@Valid @ModelAttribute("userForm") UserForm form, BindingResult bindingResult,
-                       Model model, RedirectAttributes redirectAttributes) {
+                       HttpSession session, Model model, RedirectAttributes redirectAttributes) {
+        LoginUser operator = (LoginUser) session.getAttribute("loginUser");
         if (bindingResult.hasErrors()) {
             prepareList(model, null, null, null, 0);
             return "admin/users";
@@ -57,7 +58,7 @@ public class AdminUserController {
                 userService.create(form);
                 redirectAttributes.addFlashAttribute("msg", "用户新增成功");
             } else {
-                userService.update(form);
+                userService.update(form, operator);
                 redirectAttributes.addFlashAttribute("msg", "用户信息已更新");
             }
         } catch (BusinessException e) {
@@ -72,7 +73,7 @@ public class AdminUserController {
     public String toggle(@PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {
         LoginUser loginUser = (LoginUser) session.getAttribute("loginUser");
         try {
-            userService.toggleStatus(id, loginUser.getId());
+            userService.toggleStatus(id, loginUser);
             redirectAttributes.addFlashAttribute("msg", "账号状态已更新");
         } catch (BusinessException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());

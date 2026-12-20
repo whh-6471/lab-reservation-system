@@ -19,34 +19,61 @@ import com.campus.lab.util.PasswordService;
 import com.campus.lab.vo.AuthUserVO;
 import com.campus.lab.vo.LoginVO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 登录、注册与个人中心业务
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
     private static final String LOGIN_FAILED_MESSAGE = "学号或密码错误";
+    private static final String LOGIN_LOCKED_MESSAGE = "登录失败次数过多，请稍后再试";
 
     private final UserRepository userRepository;
     private final PasswordService passwordService;
     private final JwtUtil jwtUtil;
     private final RolePermissionRepository rolePermissionRepository;
+    private final LoginAttemptService loginAttemptService;
 
     public LoginUser login(LoginForm form) {
-        User user = userRepository.findByUsername(form.getUsername().trim())
-                .orElseThrow(() -> new BusinessException("账号或密码错误"));
+        String username = form.getUsername().trim();
+        String attemptKey = submittedKey(username);
+        if (loginAttemptService.isLocked(attemptKey)) {
+            log.warn("登录失败 loginType=WEB username={} reason=LOCKED", username);
+            throw new BusinessException(LOGIN_LOCKED_MESSAGE);
+        }
+        User user = userRepository.findByUsername(username).orElse(null);
+        if (user == null) {
+            loginAttemptService.onFailure(attemptKey);
+            passwordService.burn(form.getPassword());
+            log.warn("登录失败 loginType=WEB username={} reason=USER_NOT_FOUND", username);
+            throw new BusinessException("账号或密码错误");
+        }
+        if (loginAttemptService.isLocked(canonicalKey(user))) {
+            log.warn("登录失败 loginType=WEB username={} reason=LOCKED", username);
+            throw new BusinessException(LOGIN_LOCKED_MESSAGE);
+        }
         if (!passwordService.matches(form.getPassword(), user.getPassword())) {
+            recordLoginFailure(attemptKey, user);
+            log.warn("登录失败 loginType=WEB username={} userId={} reason=BAD_CREDENTIALS",
+                    username, user.getId());
             throw new BusinessException("账号或密码错误");
         }
         if (user.getStatus() == null || user.getStatus() != 1) {
+            log.warn("登录失败 loginType=WEB username={} userId={} reason=DISABLED", username, user.getId());
             throw new BusinessException("该账号已被禁用，请联系管理员");
         }
+        recordLoginSuccess(attemptKey, user);
+        log.info("登录成功 loginType=WEB userId={} username={} role={}",
+                user.getId(), user.getUsername(), user.getRole());
         LoginUser loginUser = new LoginUser();
         loginUser.setId(user.getId());
         loginUser.setUsername(user.getUsername());
@@ -109,24 +136,61 @@ public class AuthService {
     @Transactional
     public LoginVO tokenLogin(AuthLoginForm form) {
         String studentNo = form.getStudentNo().trim();
+        String attemptKey = submittedKey(studentNo);
+        if (loginAttemptService.isLocked(attemptKey)) {
+            log.warn("登录失败 loginType=API studentNo={} reason=LOCKED", studentNo);
+            throw new ApiException(42901, LOGIN_LOCKED_MESSAGE);
+        }
         User user = userRepository.findByStudentNo(studentNo).orElse(null);
         if (user == null) {
+            loginAttemptService.onFailure(attemptKey);
             passwordService.burn(form.getPassword());
+            log.warn("登录失败 loginType=API studentNo={} reason=USER_NOT_FOUND", studentNo);
             throw new ApiException(40101, LOGIN_FAILED_MESSAGE);
         }
+        if (loginAttemptService.isLocked(canonicalKey(user))) {
+            log.warn("登录失败 loginType=API studentNo={} reason=LOCKED", studentNo);
+            throw new ApiException(42901, LOGIN_LOCKED_MESSAGE);
+        }
         if (!passwordService.matches(form.getPassword(), user.getPassword())) {
+            recordLoginFailure(attemptKey, user);
+            log.warn("登录失败 loginType=API studentNo={} userId={} reason=BAD_CREDENTIALS",
+                    studentNo, user.getId());
             throw new ApiException(40101, LOGIN_FAILED_MESSAGE);
         }
         // sys_user.status = 0 表示禁用，对应认证需求中的 banned
         if (user.isBanned()) {
+            log.warn("登录失败 loginType=API studentNo={} userId={} reason=DISABLED",
+                    studentNo, user.getId());
             throw new ApiException(40101, LOGIN_FAILED_MESSAGE);
         }
+        recordLoginSuccess(attemptKey, user);
+        log.info("登录成功 loginType=API userId={} studentNo={} role={}",
+                user.getId(), studentNo, user.getRole());
         if (passwordService.needsUpgrade(user.getPassword())) {
             user.setPassword(passwordService.encode(form.getPassword()));
             userRepository.save(user);
         }
         String token = jwtUtil.generate(user.getId(), user.getUsername(), user.getRole());
         return new LoginVO(token, "Bearer", jwtUtil.getExpireSeconds(), toAuthUserVO(user));
+    }
+
+    private String submittedKey(String identifier) {
+        return "login:" + identifier.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String canonicalKey(User user) {
+        return "uid:" + user.getId();
+    }
+
+    private void recordLoginFailure(String attemptKey, User user) {
+        loginAttemptService.onFailure(attemptKey);
+        loginAttemptService.onFailure(canonicalKey(user));
+    }
+
+    private void recordLoginSuccess(String attemptKey, User user) {
+        loginAttemptService.onSuccess(attemptKey);
+        loginAttemptService.onSuccess(canonicalKey(user));
     }
 
     /** 接口注册：只产出学生账号，密码以 BCrypt 存储 */

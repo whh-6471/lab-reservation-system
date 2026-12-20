@@ -1,5 +1,9 @@
 package com.campus.lab.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.campus.lab.common.ApiException;
 import com.campus.lab.common.Role;
 import com.campus.lab.entity.User;
@@ -18,9 +22,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,7 +54,8 @@ class AuthServiceTest {
     void setUp() {
         passwordService = new PasswordService();
         jwtUtil = new JwtUtil(TEST_SECRET, 120);
-        authService = new AuthService(userRepository, passwordService, jwtUtil, rolePermissionRepository);
+        authService = new AuthService(userRepository, passwordService, jwtUtil, rolePermissionRepository,
+                new LoginAttemptService(false, 5, 10));
     }
 
     @Test
@@ -109,6 +116,33 @@ class AuthServiceTest {
         assertThat(result.getUser().getNickname()).isEqualTo("小明");
         assertThat(result.getUser().getRole()).isEqualTo(Role.STUDENT);
         assertThat(result.getUser().getPermissions()).containsExactly("account:read", "reservation:create");
+    }
+
+    @Test
+    void tokenLogin_logsDoNotContainPasswordOrJwt() {
+        User user = user(42L, "2023001", "小明", Role.STUDENT, 1, passwordService.encode("abc12345"));
+        when(userRepository.findByStudentNo("2023001")).thenReturn(Optional.of(user));
+        when(rolePermissionRepository.findPermissionCodesByRole(Role.STUDENT))
+                .thenReturn(List.of("account:read", "reservation:create"));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AuthService.class);
+        Level originalLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.setLevel(Level.INFO);
+        logger.addAppender(appender);
+        try {
+            LoginVO result = authService.tokenLogin(loginForm("2023001", "abc12345"));
+            String logs = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .collect(Collectors.joining("\n"));
+
+            assertThat(logs).contains("登录成功").doesNotContain("abc12345").doesNotContain(result.getToken());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+            logger.setLevel(originalLevel);
+        }
     }
 
     @Test

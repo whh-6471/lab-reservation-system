@@ -4,6 +4,8 @@ import com.campus.lab.common.ApiException;
 import com.campus.lab.common.ApiResult;
 import com.campus.lab.common.BizException;
 import com.campus.lab.common.BusinessException;
+import com.campus.lab.common.LoginUser;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -11,6 +13,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -70,16 +74,29 @@ public class ApiExceptionHandler {
      * 返回与 RestAccessDeniedHandler 一致的 403 / 1003。
      */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResult<Void>> handleAccessDenied() {
+    public ResponseEntity<ApiResult<Void>> handleAccessDenied(HttpServletRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        Long userId = null;
+        String username = "anonymous";
+        if (authentication != null) {
+            username = authentication.getName();
+            if (authentication.getPrincipal() instanceof LoginUser loginUser) {
+                userId = loginUser.getId();
+                username = loginUser.getUsername();
+            }
+        }
+        log.warn("权限被拒绝 userId={} username={} method={} uri={}",
+                userId, username, request.getMethod(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ApiResult.<Void>error(1003, "无权限访问"));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResult<Void>> handleOther(Exception e) {
-        log.error("接口异常", e);
+        // 完整堆栈只写服务端日志；响应中绝不包含异常信息或堆栈
+        log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResult.<Void>error(50000, "系统繁忙，请稍后重试"));
+                .body(ApiResult.<Void>error(5000, "服务器内部错误"));
     }
 
     private HttpStatus statusOf(int code) {
@@ -89,6 +106,8 @@ public class ApiExceptionHandler {
             case 40301 -> HttpStatus.FORBIDDEN;
             case 40401 -> HttpStatus.NOT_FOUND;
             case 40901 -> HttpStatus.CONFLICT;
+            case 41301 -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case 42901 -> HttpStatus.TOO_MANY_REQUESTS;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }

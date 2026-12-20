@@ -1,6 +1,7 @@
 package com.campus.lab.service;
 
 import com.campus.lab.common.BusinessException;
+import com.campus.lab.common.LoginUser;
 import com.campus.lab.common.Role;
 import com.campus.lab.entity.User;
 import com.campus.lab.form.UserForm;
@@ -9,6 +10,7 @@ import com.campus.lab.repository.UserRepository;
 import com.campus.lab.util.PasswordService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -22,6 +24,7 @@ import java.util.List;
 /**
  * 用户管理业务（管理员）
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -29,6 +32,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
     private final PasswordService passwordService;
+    private final AuditLogService auditLogService;
 
     public Page<User> page(String role, String keyword, Integer status, int pageNo) {
         Specification<User> spec = (root, query, cb) -> {
@@ -95,7 +99,7 @@ public class UserService {
     }
 
     @Transactional
-    public void update(UserForm form) {
+    public void update(UserForm form, LoginUser operator) {
         User user = get(form.getId());
         String username = form.getUsername().trim();
         if (userRepository.existsByUsernameAndIdNot(username, user.getId())) {
@@ -104,6 +108,7 @@ public class UserService {
         if (!Role.isValid(form.getRole())) {
             throw new BusinessException("角色不合法");
         }
+        String oldRole = user.getRole();
         user.setUsername(username);
         user.setRealName(form.getRealName().trim());
         user.setRole(form.getRole());
@@ -115,16 +120,32 @@ public class UserService {
             user.setPassword(passwordService.encode(form.getPassword()));
         }
         userRepository.save(user);
+        if (!oldRole.equals(user.getRole())) {
+            auditLogService.record(operator, AuditLogService.ACTION_USER_ROLE_UPDATE,
+                    AuditLogService.TARGET_USER, user.getId(),
+                    "role=" + oldRole + "->" + user.getRole());
+            log.info("用户角色变更 targetUserId={} username={} from={} to={} operatorId={}",
+                    user.getId(), user.getUsername(), oldRole, user.getRole(), operator.getId());
+        }
     }
 
     @Transactional
-    public void toggleStatus(Long id, Long operatorId) {
-        if (id.equals(operatorId)) {
+    public void toggleStatus(Long id, LoginUser operator) {
+        if (id.equals(operator.getId())) {
             throw new BusinessException("不能禁用当前登录的管理员账号");
         }
         User user = get(id);
-        user.setStatus(user.getStatus() != null && user.getStatus() == 1 ? 0 : 1);
+        int oldStatus = user.getStatus() != null && user.getStatus() == 1 ? 1 : 0;
+        int newStatus = oldStatus == 1 ? 0 : 1;
+        user.setStatus(newStatus);
         userRepository.save(user);
+        String action = newStatus == 0
+                ? AuditLogService.ACTION_USER_DISABLE
+                : AuditLogService.ACTION_USER_ENABLE;
+        auditLogService.record(operator, action, AuditLogService.TARGET_USER, user.getId(),
+                "status=" + oldStatus + "->" + newStatus);
+        log.info("用户状态变更 targetUserId={} username={} from={} to={} operatorId={}",
+                user.getId(), user.getUsername(), oldStatus, newStatus, operator.getId());
     }
 
     @Transactional
