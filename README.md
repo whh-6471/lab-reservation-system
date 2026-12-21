@@ -1,6 +1,6 @@
 # 高校实验室预约管理系统
 
-基于 **Spring Boot 4.1.1 + Java 21 + MySQL 8 + Vue 3 + Vite + Element Plus + Axios + ECharts** 的前后端分离实验室预约系统。系统围绕高校实验室预约业务，提供学生、教师、管理员三类角色的完整业务流程：学生查看实验室与时段并提交预约，教师审核预约，管理员维护资源、公告、规则，上传实验室封面并查看 ECharts 数据看板。
+基于 **Spring Boot 4.1.1 + Java 21 + MySQL 8 + Vue 3 + Vite + Element Plus + Axios + ECharts** 的前后端分离实验室预约系统。系统围绕高校实验室预约业务，提供学生、教师、管理员三类角色的完整业务流程：学生查看实验室与时段并提交预约，教师审核预约，管理员维护资源、公告、规则，上传实验室封面并查看 ECharts 数据看板；Vue 页面提供可开关的 AI 智能问答与实验室推荐助手。
 
 前端 Vue SPA 是默认入口，部署在 `/app/`；后端提供标准 RESTful JSON 接口，使用 JWT Bearer Token 与 `@PreAuthorize` 权限点进行鉴权。数据库由 Flyway 在应用启动时自动迁移，也可以通过 `sql/lab_reservation.sql` 手动初始化。
 
@@ -14,6 +14,7 @@
 | 持久层 | Spring Data JPA、Hibernate 7、Specification、JPQL/原生 SQL |
 | 数据库 | MySQL 8.0（utf8mb4）、HikariCP、Flyway 迁移 |
 | 前端 | Vue 3、Vite 6、Vue Router、Pinia、Element Plus、Axios、ECharts 6 |
+| AI 助手 | 可选 OpenAI 兼容接口（DeepSeek / 通义千问），未配置时规则兜底 |
 | 安全 | Spring Security 7、无状态 JWT、BCrypt、`@PreAuthorize` 权限点 |
 | 测试 | JUnit 5、MockMvc、H2 测试库、JaCoCo |
 | 部署 | Docker 三阶段构建、Docker Compose、MySQL 健康检查与数据卷 |
@@ -43,7 +44,7 @@
 ├── frontend/                        # Vue 3 SPA
 │   └── src/
 │       ├── api/                     # 按业务拆分的接口封装
-│       ├── components/              # 通用页头、状态标签、预约详情抽屉
+│       ├── components/              # 通用页头、状态标签、预约详情抽屉、ECharts、AI 助手
 │       ├── layouts/                 # 角色菜单布局
 │       ├── router/                  # 路由与角色守卫
 │       ├── stores/                  # Pinia 登录状态
@@ -106,6 +107,20 @@ copy .env.example .env
 - `UPLOAD_DIR`
 
 从 `backend/` 启动时，`application.yml` 会依次尝试加载 `backend/.env` 和项目根目录 `../.env`。`.env` 已被 `.gitignore` 忽略。
+
+AI 助手为**可选配置**，在 `.env` 或服务器环境变量中追加即可（不填时使用规则回答/规则推荐）：
+
+```bash
+AI_ENABLED=false
+AI_BASE_URL=https://api.deepseek.com
+AI_MODEL=deepseek-chat
+AI_API_KEY=
+# 可选：通义千问兼容模式
+# AI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+# AI_MODEL=qwen-plus
+```
+
+> 将 `AI_ENABLED=true` 并填写 `AI_API_KEY` 后，重启后端才会真正调用大模型；密钥只放在服务器环境变量，不进入前端和 Git。
 
 ### 3. 启动后端
 
@@ -190,6 +205,8 @@ Vue 登录接口按“学号 / 工号 / 管理员编号”登录，入参字段�
 - 公告管理：发布、编辑、删除
 - 规则配置：最长预约时长、最多提前天数、规则说明
 - 用户管理：新增、编辑、启用/禁用、删除
+- AI 智能问答：规则、开放时间、设备、公告、我的预约；未配置密钥时自动切换规则回答
+- AI 帮我选实验室（学生）：按日期、人数、时段和设备偏好筛选，返回候选实验室与可预约时段
 
 ## 七、核心业务规则
 
@@ -216,6 +233,7 @@ Vue 登录接口按“学号 / 工号 / 管理员编号”登录，入参字段�
 - 公告：`/api/v1/announcements`、`/latest`、`/api/v1/admin/announcements`
 - 规则：`/api/v1/config`、`/api/v1/admin/config`
 - 看板：`/api/v1/admin/stats`
+- AI 助手：`/api/v1/ai/status`、`/api/v1/ai/chat`、`/api/v1/ai/recommend`
 - 健康检查：`/api/health`
 
 完整接口字段与权限矩阵见 `docs/03-接口清单.md`。
@@ -227,7 +245,7 @@ cd backend
 ./mvnw test
 ```
 
-- 当前自动化测试 67 个，覆盖认证、权限、预约、审核、审计、安全、请求 ID、用户/公告/规则/看板接口以及文件上传服务。
+- 当前自动化测试 71 个，覆盖认证、权限、预约、审核、审计、安全、请求 ID、用户/公告/规则/看板接口、文件上传服务和 AI 问答/推荐兜底及 OpenAI 兼容客户端。
 - 测试使用 `test` Profile 和 H2 内存库，不连接开发库。
 - JaCoCo 报告位于 `backend/target/site/jacoco/index.html`；测试说明见 `docs/06-测试报告.md`。
 
@@ -245,7 +263,8 @@ pnpm build
 - [docs/01-需求.md](docs/01-需求.md)、[docs/02-架构.md](docs/02-架构.md)、[docs/03-接口清单.md](docs/03-接口清单.md)、[docs/06-测试报告.md](docs/06-测试报告.md)。
 - [docs/07-实验报告草稿.md](docs/07-实验报告草稿.md)：实验报告正文草稿与截图索引（需套学院模板后打印）。
 - [docs/08-答辩演示稿.md](docs/08-答辩演示稿.md)：现场演示流程与常见问答。
-- [docs/screenshots/](docs/screenshots/)：登录、学生预约、教师审核、管理员 ECharts 看板、实验室封面上传与预览等运行截图。
+- [docs/09-AI助手接入说明.md](docs/09-AI助手接入说明.md)：大模型配置、接口、数据边界和验证方法。
+- [docs/screenshots/](docs/screenshots/)：登录、学生预约、教师审核、管理员 ECharts 看板、实验室封面上传与预览、AI 助手问答/推荐等运行截图。
 - [prompt-log.md](prompt-log.md)：AI 辅助开发过程与排错记录。
 - [ai/](ai/)：实验室时段占用预测实验脚本与分析图，作为 AI 辅助工程实践材料。
 
@@ -259,4 +278,5 @@ pnpm build
 - 数据库：本机 MySQL 的 `lab_reservation` 库，由 Flyway 自动执行 V1～V3 迁移；应用账号仅允许 `127.0.0.1` 连接。
 - 反向代理：Nginx 监听 80，转发到 `127.0.0.1:8080`；公网只开放 80、22，不直接暴露 MySQL 和 8080。
 - 上传目录：`/opt/lab-reservation/uploads`（服务器上已上传实验室封面）；环境变量配置在服务器 `/etc/lab-reservation.env`（不提交到仓库）。
+- AI 助手：服务器已加入 `AI_ENABLED`、`AI_BASE_URL`、`AI_MODEL` 等配置位；当前未填写密钥时页面显示“规则模式”，填写 `AI_API_KEY` 并重启后自动切换“大模型模式”。
 - 域名：购买完成后，在阿里云云解析添加 A 记录指向 `60.205.186.182` 即可；当前 Nginx 使用默认站点，可继续配置 HTTPS。

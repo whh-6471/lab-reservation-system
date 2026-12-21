@@ -82,6 +82,19 @@ security:
     max-failures: ${LOGIN_MAX_FAILURES:5}
     lock-minutes: ${LOGIN_LOCK_MINUTES:10}
 
+# AI 助手：默认关闭；配置 AI_API_KEY 后把 AI_ENABLED 设为 true 才会调用外部模型。
+# 支持 DeepSeek（https://api.deepseek.com）和通义千问 Compatible 模式
+# （https://dashscope.aliyuncs.com/compatible-mode/v1）等 OpenAI 兼容接口。
+ai:
+  enabled: ${AI_ENABLED:false}
+  base-url: ${AI_BASE_URL:https://api.deepseek.com}
+  api-key: ${AI_API_KEY:}
+  model: ${AI_MODEL:deepseek-chat}
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
+  max-tokens: ${AI_MAX_TOKENS:800}
+  temperature: ${AI_TEMPERATURE:0.2}
+  rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MINUTE:20}
+
 app:
   # 普通 JSON 请求体上限（100KB）；RequestBodyLimitFilter 使用该值
   request:

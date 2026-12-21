@@ -55,6 +55,13 @@ services:
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-120}
       # 上传文件写入命名卷，不在容器重建后丢失
       UPLOAD_DIR: /app/uploads
+      # AI 助手：默认关闭；填写 AI_API_KEY 并开启 AI_ENABLED 后才会调用外部模型
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com}
+      AI_MODEL: ${AI_MODEL:-deepseek-chat}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-20}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-800}
       TZ: Asia/Shanghai
     volumes:
       - market_uploads:/app/uploads

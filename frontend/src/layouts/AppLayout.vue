@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { homeForRole, roleHasHome } from '@/utils/roles'
+import AiAssistantDrawer from '@/components/AiAssistantDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,5 +88,7 @@ function handleLogout() {
     <el-main class="app-main">
       <router-view />
     </el-main>
+
+    <AiAssistantDrawer />
   </el-container>
 </template>
