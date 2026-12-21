@@ -17,7 +17,7 @@ const form = reactive({
 })
 
 const rules = {
-  studentNo: [{ required: true, message: '请输入学号或工号', trigger: 'blur' }],
+  studentNo: [{ required: true, message: '请输入学号、工号或管理员编号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
@@ -57,16 +57,16 @@ async function handleSubmit() {
 
     <section class="auth-card">
       <div class="auth-brand">
-        <span class="brand-mark">校</span>
+        <span class="brand-mark">实</span>
         <div class="auth-brand-copy">
-          <strong>校园交易平台</strong>
-          <span>让闲置在校园里流动起来</span>
+          <strong>高校实验室预约管理系统</strong>
+          <span>实验教学资源预约与审核</span>
         </div>
       </div>
 
       <div class="auth-heading">
         <h1>欢迎回来</h1>
-        <p>使用学号或工号和密码登录你的账号</p>
+        <p>使用学号、工号或管理员编号登录</p>
       </div>
 
       <el-form
@@ -78,10 +78,10 @@ async function handleSubmit() {
         size="large"
         @keyup.enter="handleSubmit"
       >
-        <el-form-item label="学号 / 工号" prop="studentNo">
+        <el-form-item label="学号 / 工号 / 管理员编号" prop="studentNo">
           <el-input
             v-model="form.studentNo"
-            placeholder="请输入学号或工号"
+            placeholder="例如 A0001、T001、2023001"
             maxlength="20"
             autocomplete="username"
             clearable
@@ -108,6 +108,12 @@ async function handleSubmit() {
           登录
         </el-button>
       </el-form>
+
+      <div class="demo-accounts">
+        <strong>演示账号：</strong>
+        管理员编号 A0001 · 教师工号 T001 · 学生学号 2023001<br />
+        以上账号初始密码均为 <strong>123456</strong>（仅用于教学演示）
+      </div>
 
       <p class="auth-switch">
         还没有账号？

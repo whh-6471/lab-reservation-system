@@ -22,34 +22,93 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       {
-        path: 'my-items',
-        name: 'my-items',
-        component: () => import('@/views/MyItemsView.vue'),
-        meta: { title: '我的商品', requiresAuth: true, roles: ['student'] },
+        path: '',
+        name: 'home',
+        redirect: () => homeForRole(useAuthStore().role),
       },
       {
-        path: 'my-orders',
-        name: 'my-orders',
-        component: () => import('@/views/MyOrdersView.vue'),
-        meta: { title: '我的订单', requiresAuth: true, roles: ['student'] },
+        path: 'labs',
+        name: 'labs',
+        component: () => import('@/views/LabListView.vue'),
+        meta: { title: '实验室预约', requiresAuth: true, roles: ['student'] },
       },
       {
-        path: 'item-review',
-        name: 'item-review',
-        component: () => import('@/views/ItemReviewView.vue'),
-        meta: { title: '商品审核', requiresAuth: true, roles: ['admin', 'super_admin'] },
+        path: 'labs/:id',
+        name: 'lab-detail',
+        component: () => import('@/views/LabDetailView.vue'),
+        meta: { title: '实验室详情', requiresAuth: true, roles: ['student'] },
       },
       {
-        path: 'user-management',
-        name: 'user-management',
-        component: () => import('@/views/UserManagementView.vue'),
-        meta: { title: '用户管理', requiresAuth: true, roles: ['admin', 'super_admin'] },
+        path: 'reservations/new',
+        name: 'reservation-create',
+        component: () => import('@/views/ReservationCreateView.vue'),
+        meta: { title: '提交预约', requiresAuth: true, roles: ['student'] },
       },
       {
-        path: 'permissions',
-        name: 'permissions',
-        component: () => import('@/views/PermissionConfigView.vue'),
-        meta: { title: '权限配置', requiresAuth: true, roles: ['super_admin'] },
+        path: 'my-reservations',
+        name: 'my-reservations',
+        component: () => import('@/views/MyReservationsView.vue'),
+        meta: { title: '我的预约', requiresAuth: true, roles: ['student'] },
+      },
+      {
+        path: 'teacher/audits',
+        name: 'teacher-audits',
+        component: () => import('@/views/TeacherAuditsView.vue'),
+        meta: { title: '预约审核', requiresAuth: true, roles: ['teacher'] },
+      },
+      {
+        path: 'teacher/reservations',
+        name: 'teacher-reservations',
+        component: () => import('@/views/TeacherReservationsView.vue'),
+        meta: { title: '全部预约', requiresAuth: true, roles: ['teacher'] },
+      },
+      {
+        path: 'admin/dashboard',
+        name: 'admin-dashboard',
+        component: () => import('@/views/AdminDashboardView.vue'),
+        meta: { title: '数据看板', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/reservations',
+        name: 'admin-reservations',
+        component: () => import('@/views/AdminReservationsView.vue'),
+        meta: { title: '预约管理', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/labs',
+        name: 'admin-labs',
+        component: () => import('@/views/AdminLabsView.vue'),
+        meta: { title: '实验室管理', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/equipment',
+        name: 'admin-equipment',
+        component: () => import('@/views/AdminEquipmentView.vue'),
+        meta: { title: '设备台账', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/classrooms',
+        name: 'admin-classrooms',
+        component: () => import('@/views/AdminClassroomsView.vue'),
+        meta: { title: '教室管理', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/announcements',
+        name: 'admin-announcements',
+        component: () => import('@/views/AdminAnnouncementsView.vue'),
+        meta: { title: '公告管理', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/settings',
+        name: 'admin-settings',
+        component: () => import('@/views/AdminSettingsView.vue'),
+        meta: { title: '规则配置', requiresAuth: true, roles: ['admin'] },
+      },
+      {
+        path: 'admin/users',
+        name: 'admin-users',
+        component: () => import('@/views/AdminUsersView.vue'),
+        meta: { title: '用户管理', requiresAuth: true, roles: ['admin'] },
       },
       {
         path: '403',
@@ -92,15 +151,11 @@ router.beforeEach((to) => {
     }
   }
 
-  if (to.path === '/' && auth.isAuthenticated) {
-    return homeForRole(auth.role)
-  }
-
   return true
 })
 
 router.afterEach((to) => {
-  const title = to.meta.title ? `${to.meta.title} · 校园交易平台` : '校园交易平台'
+  const title = to.meta.title ? `${to.meta.title} · 高校实验室预约管理系统` : '高校实验室预约管理系统'
   document.title = title
 })
 

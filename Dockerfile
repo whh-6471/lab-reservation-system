@@ -23,11 +23,11 @@ RUN pnpm build
 
 # ---------- Stage 2：打包 Spring Boot JAR ----------
 FROM maven:3.9-eclipse-temurin-21 AS backend-build
-WORKDIR /build
+WORKDIR /build/backend
 
-# 复制后端 Maven 工程
-COPY pom.xml ./
-COPY src ./src
+# 复制 backend/ 下的 Maven 工程
+COPY backend/pom.xml ./
+COPY backend/src ./src
 
 # 将 Stage 1 的 Vue 构建产物复制到 Spring Boot 静态资源目录（/app/ 部署路径）
 COPY --from=frontend-build /build/frontend/dist/ ./src/main/resources/static/app/
@@ -45,7 +45,7 @@ ENV TZ=Asia/Shanghai \
     UPLOAD_DIR=/app/uploads
 
 # 只复制可执行 JAR，不携带 Maven 与 Node 构建工具
-COPY --from=backend-build /build/target/lab-reservation-system.jar /app/app.jar
+COPY --from=backend-build /build/backend/target/lab-reservation-system.jar /app/app.jar
 
 # 对外提供 HTTP 服务
 EXPOSE 8080

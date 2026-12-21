@@ -8,13 +8,15 @@
 
 # 本地构建缓存与依赖，容器内会重新安装
 target
+backend/target
 node_modules
 frontend/node_modules
 frontend/dist
-src/main/resources/static/app
+backend/src/main/resources/static/app
 
 # 本地运行数据与日志
 uploads
+backend/uploads
 *.log
 
 # IDE 与本机系统文件

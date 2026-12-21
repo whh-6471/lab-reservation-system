@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
-  // 与后端 Thymeleaf 页面共存，Vue 应用统一部署在 /app/ 子路径
+  // Vue SPA 是系统默认入口，统一部署在 /app/ 子路径，通过 /api 调用后端
   base: '/app/',
   plugins: [vue()],
   resolve: {
@@ -15,6 +15,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      // 开发环境预览上传图片：静态资源由后端 /uploads/** 提供
+      '/uploads': {
         target: 'http://localhost:8080',
         changeOrigin: true,
       },

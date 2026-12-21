@@ -13,10 +13,9 @@ dist/
 !.env.example
 
 # 前端构建产物复制到 Spring Boot 静态目录后不再入库
-/backend/src/main/resources/static/
-/src/main/resources/static/
-# 前端生产包实际复制位置
-/src/main/resources/static/app/
+/backend/src/main/resources/static/app/
+/backend/src/main/resources/static/assets/
 
 # 上传文件（运行时数据）
 /uploads/
+/backend/uploads/

@@ -97,16 +97,16 @@ async function handleSubmit() {
 
     <section class="auth-card auth-card-wide">
       <div class="auth-brand">
-        <span class="brand-mark">校</span>
+        <span class="brand-mark">实</span>
         <div class="auth-brand-copy">
-          <strong>校园交易平台</strong>
-          <span>让闲置在校园里流动起来</span>
+          <strong>高校实验室预约管理系统</strong>
+          <span>实验教学资源预约与审核</span>
         </div>
       </div>
 
       <div class="auth-heading">
-        <h1>创建账号</h1>
-        <p>注册后即可发布与管理你的校园闲置</p>
+        <h1>学生注册</h1>
+        <p>注册后即可浏览实验室并提交预约申请</p>
       </div>
 
       <el-form
