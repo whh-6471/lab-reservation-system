@@ -80,6 +80,7 @@ CREATE TABLE system_config (
     max_duration_hours INT      NOT NULL DEFAULT 4,
     advance_days       INT      NOT NULL DEFAULT 7,
     booking_rules      TEXT,
+    auto_approve_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     update_time        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

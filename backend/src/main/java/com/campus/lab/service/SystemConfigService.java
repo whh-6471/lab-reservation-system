@@ -25,6 +25,7 @@ public class SystemConfigService {
             SystemConfig config = new SystemConfig();
             config.setMaxDurationHours(4);
             config.setAdvanceDays(7);
+            config.setAutoApproveEnabled(false);
             config.setBookingRules("""
                     1. 实验室开放时间以各实验室公示的开放时段为准。
                     2. 每次预约最长不超过 4 小时，最多可提前 7 天预约。
@@ -41,6 +42,7 @@ public class SystemConfigService {
         form.setMaxDurationHours(config.getMaxDurationHours());
         form.setAdvanceDays(config.getAdvanceDays());
         form.setBookingRules(config.getBookingRules());
+        form.setAutoApproveEnabled(config.isAutoApproveEnabled());
         return form;
     }
 
@@ -50,11 +52,13 @@ public class SystemConfigService {
         config.setMaxDurationHours(form.getMaxDurationHours());
         config.setAdvanceDays(form.getAdvanceDays());
         config.setBookingRules(form.getBookingRules().trim());
+        config.setAutoApproveEnabled(form.isAutoApproveEnabled());
         systemConfigRepository.save(config);
         auditLogService.record(operator, AuditLogService.ACTION_SYSTEM_CONFIG_UPDATE,
                 AuditLogService.TARGET_SYSTEM_CONFIG, config.getId().longValue(),
                 "maxDurationHours=" + config.getMaxDurationHours()
-                        + ",advanceDays=" + config.getAdvanceDays());
+                        + ",advanceDays=" + config.getAdvanceDays()
+                        + ",autoApproveEnabled=" + config.isAutoApproveEnabled());
         log.info("预约规则配置变更 configId={} maxDurationHours={} advanceDays={} operatorId={}",
                 config.getId(), config.getMaxDurationHours(), config.getAdvanceDays(), operator.getId());
     }

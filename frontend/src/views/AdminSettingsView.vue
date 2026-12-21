@@ -12,6 +12,7 @@ const form = reactive({
   maxDurationHours: 4,
   advanceDays: 7,
   bookingRules: '',
+  autoApproveEnabled: false,
 })
 
 const rules = {
@@ -28,6 +29,7 @@ async function loadConfig() {
       maxDurationHours: data?.maxDurationHours ?? 4,
       advanceDays: data?.advanceDays ?? 7,
       bookingRules: data?.bookingRules || '',
+      autoApproveEnabled: Boolean(data?.autoApproveEnabled),
     })
   } catch (error) {
     ElMessage.error(error?.message || '规则配置加载失败')
@@ -46,6 +48,7 @@ async function submit() {
       maxDurationHours: form.maxDurationHours,
       advanceDays: form.advanceDays,
       bookingRules: form.bookingRules.trim(),
+      autoApproveEnabled: form.autoApproveEnabled,
     })
     ElMessage.success('预约规则已保存')
   } catch (error) {
@@ -63,7 +66,7 @@ onMounted(loadConfig)
     <PageHeader
       eyebrow="ADMIN"
       title="规则配置"
-      description="配置单次最长预约时长、最多提前预约天数与预约规则说明。"
+      description="配置预约时长、提前天数、规则说明与自动审批开关。"
     >
       <template #actions>
         <el-button @click="loadConfig">重新加载</el-button>
@@ -75,7 +78,7 @@ onMounted(loadConfig)
         class="hint-card"
         type="info"
         :closable="false"
-        title="保存后立即对学生提交的新预约生效；已提交的预约不受影响。"
+        title="保存后立即对学生提交的新预约生效；已提交的预约不受影响。开启自动审批后，通过全部业务校验的学生预约会直接通过并写入“系统自动审批”记录。"
       />
       <el-form ref="formRef" :model="form" :rules="rules" label-width="160px" label-position="right">
         <el-form-item label="单次最长预约时长" prop="maxDurationHours">
@@ -85,6 +88,12 @@ onMounted(loadConfig)
         <el-form-item label="最多提前预约天数" prop="advanceDays">
           <el-input-number v-model="form.advanceDays" :min="1" :max="30" controls-position="right" />
           <span class="muted-text" style="margin-left: 10px">天</span>
+        </el-form-item>
+        <el-form-item label="自动审批">
+          <el-switch v-model="form.autoApproveEnabled" active-text="开启" inactive-text="关闭" />
+          <span class="muted-text" style="margin-left: 12px">
+            开启后，学生预约通过容量、时段、冲突等校验即自动通过；仍可随时关闭。
+          </span>
         </el-form-item>
         <el-form-item label="预约规则说明" prop="bookingRules">
           <el-input

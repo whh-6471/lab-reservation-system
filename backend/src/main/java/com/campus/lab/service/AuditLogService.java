@@ -21,6 +21,7 @@ public class AuditLogService {
     public static final String TARGET_SYSTEM_CONFIG = "SYSTEM_CONFIG";
 
     public static final String ACTION_RESERVATION_AUDIT = "RESERVATION_AUDIT";
+    public static final String ACTION_RESERVATION_AUTO_APPROVE = "RESERVATION_AUTO_APPROVE";
     public static final String ACTION_USER_DISABLE = "USER_DISABLE";
     public static final String ACTION_USER_ENABLE = "USER_ENABLE";
     public static final String ACTION_USER_ROLE_UPDATE = "USER_ROLE_UPDATE";

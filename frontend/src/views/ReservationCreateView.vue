@@ -120,7 +120,7 @@ async function submit() {
 
   loading.value = true
   try {
-    await createReservation({
+    const result = await createReservation({
       labId: form.labId,
       reservationDate: form.reservationDate,
       startTime: form.startTime,
@@ -130,7 +130,11 @@ async function submit() {
       participantCount: form.participantCount,
       remark: form.remark.trim(),
     })
-    ElMessage.success('预约已提交，请等待教师审核')
+    if (result?.status === 'APPROVED') {
+      ElMessage.success('预约已通过自动审批，请按时使用实验室')
+    } else {
+      ElMessage.success('预约已提交，请等待教师审核')
+    }
     router.push({ name: 'my-reservations' })
   } catch (error) {
     ElMessage.error(error?.message || '预约提交失败')

@@ -115,9 +115,33 @@ public class ReservationService {
         reservation.setParticipantCount(form.getParticipantCount());
         reservation.setRemark(form.getRemark());
         reservation.setStatus(ReservationStatus.PENDING);
+
+        // 自动审批只在全部业务校验通过后执行；冲突、容量、开放时间、角色等规则均不绕过。
+        boolean autoApprove = config.isAutoApproveEnabled();
+        if (autoApprove) {
+            LocalDateTime approvedAt = LocalDateTime.now();
+            reservation.setStatus(ReservationStatus.APPROVED);
+            reservation.setAuditUserId(0L);
+            reservation.setAuditUserName("系统自动审批");
+            reservation.setAuditTime(approvedAt);
+        }
         reservationRepository.save(reservation);
-        log.info("预约提交成功 reservationId={} applicantId={} labId={} status={}",
-                reservation.getId(), applicant.getId(), lab.getId(), ReservationStatus.PENDING);
+
+        if (autoApprove) {
+            AuditRecord record = new AuditRecord();
+            record.setReservationId(reservation.getId());
+            record.setAuditorId(0L);
+            record.setAuditorName("系统自动审批");
+            record.setAction("APPROVE");
+            record.setReason("符合当前自动审批规则");
+            auditRecordRepository.save(record);
+            auditLogService.record(null, AuditLogService.ACTION_RESERVATION_AUTO_APPROVE,
+                    AuditLogService.TARGET_RESERVATION, reservation.getId(),
+                    "autoApprove=true,from=PENDING,to=" + ReservationStatus.APPROVED);
+        }
+
+        log.info("预约提交成功 reservationId={} applicantId={} labId={} status={} autoApprove={}",
+                reservation.getId(), applicant.getId(), lab.getId(), reservation.getStatus(), autoApprove);
         return reservation.getId();
     }
 
@@ -201,6 +225,8 @@ public class ReservationService {
                     currentUser.getId(), currentUser.getUsername(), currentUser.getRole(), id);
             throw new BizException(403, 1003, "无权查看该预约记录");
         }
+        // 详情页需要实验室名称和位置；列表分页会统一填充，单条详情单独补齐
+        fillLabNames(List.of(reservation));
         return reservation;
     }
 

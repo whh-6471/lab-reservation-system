@@ -31,6 +31,10 @@ public class SystemConfig {
     @Column(name = "booking_rules", columnDefinition = "TEXT")
     private String bookingRules;
 
+    /** 是否开启预约自动审批；默认关闭，保持教师人工审核流程 */
+    @Column(name = "auto_approve_enabled", nullable = false)
+    private boolean autoApproveEnabled;
+
     @Column(name = "update_time", insertable = false, updatable = false)
     private LocalDateTime updateTime;
 }

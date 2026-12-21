@@ -66,7 +66,7 @@ public class ReservationController {
         LoginUser loginUser = (LoginUser) session.getAttribute("loginUser");
         try {
             reservationService.create(form, loginUser);
-            redirectAttributes.addFlashAttribute("msg", "预约提交成功，请等待教师审核");
+            redirectAttributes.addFlashAttribute("msg", "预约提交成功，请到“我的预约”查看审核状态");
             return "redirect:/reservations/my";
         } catch (BusinessException | ApiException e) {
             model.addAttribute("error", e.getMessage());

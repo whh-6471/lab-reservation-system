@@ -1,6 +1,6 @@
 # 高校实验室预约管理系统
 
-基于 **Spring Boot 4.1.1 + Java 21 + MySQL 8 + Vue 3 + Vite + Element Plus + Axios + ECharts** 的前后端分离实验室预约系统。系统围绕高校实验室预约业务，提供学生、教师、管理员三类角色的完整业务流程：学生查看实验室与时段并提交预约，教师审核预约，管理员维护资源、公告、规则，上传实验室封面并查看 ECharts 数据看板；Vue 页面提供可开关的 AI 智能问答与实验室推荐助手。
+基于 **Spring Boot 4.1.1 + Java 21 + MySQL 8 + Vue 3 + Vite + Element Plus + Axios + ECharts** 的前后端分离实验室预约系统。系统围绕高校实验室预约业务，提供学生、教师、管理员三类角色的完整业务流程：学生查看实验室与时段并提交预约，教师审核预约，管理员维护资源、公告、规则，上传实验室封面并查看 ECharts 数据看板；Vue 页面提供可开关的 AI 智能问答与实验室推荐助手，并支持管理员开关的规则自动审批。
 
 前端 Vue SPA 是默认入口，部署在 `/app/`；后端提供标准 RESTful JSON 接口，使用 JWT Bearer Token 与 `@PreAuthorize` 权限点进行鉴权。数据库由 Flyway 在应用启动时自动迁移，也可以通过 `sql/lab_reservation.sql` 手动初始化。
 
@@ -77,7 +77,7 @@
 CREATE DATABASE lab_reservation DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ```
 
-启动后端时 Flyway 会自动执行 `backend/src/main/resources/db/migration` 下的 V1～V3 迁移。
+启动后端时 Flyway 会自动执行 `backend/src/main/resources/db/migration` 下的 V1～V4 迁移。
 
 也可以手动导入完整脚本（脚本会重建 `lab_reservation` 库，请勿在正式库执行）：
 
@@ -85,7 +85,7 @@ CREATE DATABASE lab_reservation DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_ge
 mysql -u root -p < sql/lab_reservation.sql
 ```
 
-> 手工导入完整库后，Flyway 会把现有库基线为 V1，并继续执行 V2、V3；V2 使用 `CREATE TABLE IF NOT EXISTS`，V3 为 `lab_info` 增加封面图字段，不会破坏已有数据。
+> 手工导入完整库后，Flyway 会把现有库基线为 V1，并继续执行 V2、V3、V4；V2 使用 `CREATE TABLE IF NOT EXISTS`，V3 为 `lab_info` 增加封面图字段，V4 增加自动审批开关，不会破坏已有数据。
 
 ### 2. 配置环境变量
 
@@ -205,6 +205,7 @@ Vue 登录接口按“学号 / 工号 / 管理员编号”登录，入参字段�
 - 公告管理：发布、编辑、删除
 - 规则配置：最长预约时长、最多提前天数、规则说明
 - 用户管理：新增、编辑、启用/禁用、删除
+- 自动审批：规则配置中可开启；通过全部业务校验的学生预约直接通过并记录“系统自动审批”，默认关闭
 - AI 智能问答：规则、开放时间、设备、公告、我的预约；未配置密钥时自动切换规则回答
 - AI 帮我选实验室（学生）：按日期、人数、时段和设备偏好筛选，返回候选实验室与可预约时段
 
@@ -245,7 +246,7 @@ cd backend
 ./mvnw test
 ```
 
-- 当前自动化测试 71 个，覆盖认证、权限、预约、审核、审计、安全、请求 ID、用户/公告/规则/看板接口、文件上传服务和 AI 问答/推荐兜底及 OpenAI 兼容客户端。
+- 当前自动化测试 73 个，覆盖认证、权限、预约、审核、审计、安全、请求 ID、用户/公告/规则/看板接口、文件上传服务、AI 问答/推荐兜底及 OpenAI 兼容客户端和自动审批规则。
 - 测试使用 `test` Profile 和 H2 内存库，不连接开发库。
 - JaCoCo 报告位于 `backend/target/site/jacoco/index.html`；测试说明见 `docs/06-测试报告.md`。
 
@@ -264,7 +265,7 @@ pnpm build
 - [docs/07-实验报告草稿.md](docs/07-实验报告草稿.md)：实验报告正文草稿与截图索引（需套学院模板后打印）。
 - [docs/08-答辩演示稿.md](docs/08-答辩演示稿.md)：现场演示流程与常见问答。
 - [docs/09-AI助手接入说明.md](docs/09-AI助手接入说明.md)：大模型配置、接口、数据边界和验证方法。
-- [docs/screenshots/](docs/screenshots/)：登录、学生预约、教师审核、管理员 ECharts 看板、实验室封面上传与预览、AI 助手问答/推荐等运行截图。
+- [docs/screenshots/](docs/screenshots/)：登录、学生预约、教师审核、管理员 ECharts 看板、实验室封面上传与预览、AI 助手问答/推荐、自动审批开关等运行截图。
 - [prompt-log.md](prompt-log.md)：AI 辅助开发过程与排错记录。
 - [ai/](ai/)：实验室时段占用预测实验脚本与分析图，作为 AI 辅助工程实践材料。
 
@@ -275,7 +276,7 @@ pnpm build
 - 线上演示地址：<http://60.205.186.182/app/>
 - 运行环境：Java 21、MySQL 8.0.46、Nginx 1.24、systemd。
 - 部署方式：本地构建的可执行 JAR 上传到 `/opt/lab-reservation/app.jar`；systemd 服务 `lab-reservation` 负责启动和开机自启。
-- 数据库：本机 MySQL 的 `lab_reservation` 库，由 Flyway 自动执行 V1～V3 迁移；应用账号仅允许 `127.0.0.1` 连接。
+- 数据库：本机 MySQL 的 `lab_reservation` 库，由 Flyway 自动执行 V1～V4 迁移；应用账号仅允许 `127.0.0.1` 连接。
 - 反向代理：Nginx 监听 80，转发到 `127.0.0.1:8080`；公网只开放 80、22，不直接暴露 MySQL 和 8080。
 - 上传目录：`/opt/lab-reservation/uploads`（服务器上已上传实验室封面）；环境变量配置在服务器 `/etc/lab-reservation.env`（不提交到仓库）。
 - AI 助手：服务器已加入 `AI_ENABLED`、`AI_BASE_URL`、`AI_MODEL` 等配置位；当前未填写密钥时页面显示“规则模式”，填写 `AI_API_KEY` 并重启后自动切换“大模型模式”。

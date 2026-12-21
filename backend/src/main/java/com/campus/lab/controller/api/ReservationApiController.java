@@ -2,7 +2,6 @@ package com.campus.lab.controller.api;
 
 import com.campus.lab.common.ApiGuard;
 import com.campus.lab.common.ApiResult;
-import com.campus.lab.common.ReservationStatus;
 import com.campus.lab.entity.Reservation;
 import com.campus.lab.entity.SystemConfig;
 import com.campus.lab.form.ReservationForm;
@@ -53,7 +52,7 @@ public class ReservationApiController {
             @AuthenticationPrincipal AuthenticatedUser currentUser,
             @Valid @RequestBody ReservationForm form) {
         Long id = reservationService.create(form, currentUser);
-        return ApiResult.ok(new CreatedVO(id, ReservationStatus.PENDING));
+        return ApiResult.ok(new CreatedVO(id, reservationService.get(id).getStatus()));
     }
 
     /** 提交页所需的实验室、规则与可选日期，一次返回 */

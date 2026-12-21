@@ -26,4 +26,7 @@ public class ConfigForm {
     @NotBlank(message = "请输入预约规则说明")
     @Size(max = 2000, message = "规则说明不能超过 2000 字")
     private String bookingRules;
+
+    /** 开启后，通过全部业务校验的学生预约自动通过；默认关闭 */
+    private boolean autoApproveEnabled;
 }
